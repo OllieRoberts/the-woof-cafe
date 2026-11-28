@@ -14,7 +14,9 @@ Your current day, cabinet stock and café design save in your browser. After jud
 
 ## First-person café
 
-Select **Explore café** to step into the kitchen. Move with WASD or the arrow keys, and drag the view to look around. On touch screens, use the movement pad. Approach the prep bench, cabinet or counter and press **E** or tap its action to jump straight to that station in service mode. The 3D cabinet shows dishes you’ve stocked, and **Decorate** lets you change the walls, benches, rug and finishing touches. Decorations save in your browser.
+Select **Explore café** to step into the kitchen. Move with WASD, the arrow keys or the movement pad, and drag the view to look around. Approach the prep bench, cabinet or counter and press **E** or tap the station action. You can cook, stock and serve dishes, check orders and ring the counter bell while staying in the room.
+
+Open **Decorate** to show the decorating strip. Drag an item onto a clear spot or select it and tap where it should go. With a keyboard, aim using the arrow keys and Page Up / Page Down, then choose **Place at marker**. **Undo last** removes the last decoration. Wall colours, bench finishes, rugs, finishing touches and placed items carry through to the service view and save in your browser.
 
 ## Rush Mode
 

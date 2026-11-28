@@ -159,3 +159,37 @@ label[for="recipes"] { display: block; margin-bottom: 5px; font-size: 13px; font
   #room-help { display: none; }
   #room-touch-help { display: block; }
 }
+
+.room-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.decor-strip { align-self: stretch; width: clamp(145px, 22vw, 245px); max-height: clamp(345px, 65dvh, 740px); overflow: auto; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 15px; }
+.decor-strip h2 { font-size: 22px; margin-bottom: 8px; }
+.decor-palette { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.decor-palette button { min-height: 46px; padding: 3px; touch-action: none; }
+.decor-palette span { display: block; font-size: 18px; }
+.decor-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.decor-actions button { min-height: 34px; padding: 4px 7px; font-size: 11px; }
+#room-decor-form select { min-height: 34px; font-size: 13px; }
+#room-decor-form > label { font-size: 12px; margin-top: 6px; }
+#room-drag-item { position: fixed; z-index: 15; translate: -50% -50%; display: grid; place-items: center; width: 52px; height: 52px; border: 2px solid var(--accent); background: var(--paper); border-radius: 50%; font-size: 26px; pointer-events: none; }
+#room-drag-item[data-valid] { border-color: #396851; background: #f1fbe9; }
+#cafe-room[data-placing] canvas { cursor: crosshair; }
+#room-station { width: min(590px, calc(100% - 26px)); max-height: calc(100dvh - 24px); }
+#room-station .order-panel { padding: 0 0 14px; }
+#room-station .station { padding: 13px; }
+#room-bell { margin-top: 12px; }
+
+body[data-benches="oak"] { --bench-base: #a86d48; --bench-top: #e1a871; }
+body[data-benches="walnut"] { --bench-base: #644437; --bench-top: #926c4c; }
+body[data-benches="cream"] { --bench-base: #dcb59a; --bench-top: #fff1d6; }
+body[data-benches] .counter { background-color: var(--bench-base); border-color: var(--bench-top); }
+body[data-benches] .shop-shelf { border-color: var(--bench-base); }
+body[data-benches] .cabinet { border-color: var(--bench-base); }
+.service-rug { position: absolute; z-index: 0; bottom: 22px; left: 29%; width: 42%; height: 24px; transform: perspective(120px) rotateX(36deg); border-radius: 5px; background: repeating-linear-gradient(90deg, var(--stripe) 0 15%, #fff4de 15% 22%); opacity: .75; }
+body[data-rug="checker"] .service-rug { background: conic-gradient(var(--stripe) 25%, #fff4de 0 50%, var(--stripe) 0 75%, #fff4de 0) 0 0 / 23px 18px; }
+body[data-rug="none"] .service-rug { display: none; }
+#service-props > span { position: absolute; z-index: 1; font-size: clamp(15px, 2vw, 24px); translate: -50% 0; }
+@media (max-width: 570px) {
+  .room-layout { grid-template-columns: minmax(0, 1fr); }
+  .decor-strip { width: auto; max-height: none; }
+  .decor-palette { grid-template-columns: repeat(3, 1fr); }
+}

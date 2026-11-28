@@ -6,6 +6,20 @@
   const service = get("cafe-game");
   const editor = get("room-decor");
   const form = get("room-decor-form");
+  const stationDialog = get("room-station");
+  const stationContent = get("room-station-content");
+  const decorStatus = get("room-decor-status");
+  const ghost = get("room-drag-item");
+  const propButtons = [...editor.querySelectorAll("[data-prop]")];
+  const props = {
+    plant: { name: "Plant", icon: "🪴", size: 1.05, bench: true },
+    flowers: { name: "Flowers", icon: "💐", size: 0.54, bench: true },
+    lamp: { name: "Lamp", icon: "🏮", size: 0.84, bench: true },
+    stool: { name: "Stool", icon: "🪑", size: 0.87, bench: false },
+    jar: { name: "Treat jar", icon: "🫙", size: 0.47, bench: true },
+    bed: { name: "Dog bed", icon: "🧺", size: 0.74, bench: false },
+  };
+  const itemLimit = 16;
   const location = get("room-location");
   const useButton = get("room-use");
   const roomKey = "the-woof-cafe-room-v1";
@@ -20,13 +34,22 @@
     walnut: ["#644437", "#926c4c", "#412d2a"],
     cream: ["#dcb59a", "#fff1d6", "#ae7b61"],
   };
-  const decor = { walls: "", benches: "oak", rug: "stripe", decorations: "plants" };
+  const decor = { benches: "oak", rug: "stripe", decorations: "plants", items: [] };
   try {
     const saved = JSON.parse(localStorage.getItem(roomKey));
-    if (saved && Object.hasOwn(walls, saved.walls)) decor.walls = saved.walls;
+    if (saved && Object.hasOwn(walls, saved.walls)) {
+      preferences.theme = saved.walls;
+      applyDesign();
+      save();
+    }
     if (saved && Object.hasOwn(finishes, saved.benches)) decor.benches = saved.benches;
     if (["stripe", "checker", "none"].includes(saved?.rug)) decor.rug = saved.rug;
     if (["plants", "lights", "art"].includes(saved?.decorations)) decor.decorations = saved.decorations;
+    if (Array.isArray(saved?.items)) {
+      decor.items = saved.items.filter((item) => item && Object.hasOwn(props, item.kind)
+        && [item.x, item.y, item.z].every(Number.isFinite)).slice(0, itemLimit);
+    }
+    if (saved?.walls) saveDecor();
   } catch {
     // The room works with its default décor if browser storage is unavailable.
   }
@@ -41,15 +64,24 @@
     { x: 4.5, z: 3.1, w: 2.05, d: 1.7 },
   ];
   const obstacles = [...stations, ...tables];
+  const stationHomes = new Map(stations.map(({ id }) => {
+    const marker = document.createComment("Station home");
+    get(id).before(marker);
+    return [id, marker];
+  }));
   const player = { x: 0, z: 3.55, yaw: -0.11, pitch: -0.06 };
   const keys = new Set();
-  const movement = ["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"];
+  const movement = ["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright", "pageup", "pagedown"];
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
   let renderer;
   let frame = 0;
   let previous = 0;
   let nearby;
   let drag;
+  let paletteDrag;
+  let chosenProp;
+  let audio;
+  let bellTimer;
   const roomTouches = new Map();
 
   function distanceTo(item) {
@@ -68,6 +100,7 @@
     const held = [...roomTouches.values()];
     const down = (...names) => names.some((name) => keys.has(name) || held.includes(name));
     player.yaw += (Number(down("arrowright")) - Number(down("arrowleft"))) * delta * 1.65;
+    player.pitch = clamp(player.pitch + (Number(down("pageup")) - Number(down("pagedown"))) * delta * 1.3, -0.72, 0.65);
     const front = Number(down("w", "arrowup")) - Number(down("s", "arrowdown"));
     const side = Number(down("d")) - Number(down("a"));
     const step = 3 * delta / (Math.hypot(front, side) || 1);
@@ -103,6 +136,8 @@
     keys.clear();
     roomTouches.clear();
     drag = null;
+    paletteDrag = null;
+    ghost.hidden = true;
   }
 
   function showRoom() {
@@ -110,6 +145,7 @@
     service.hidden = true;
     room.hidden = false;
     updateRoomName();
+    syncDecorUi();
     location.dataset.ready = "";
     if (!renderer) {
       try { renderer = createRenderer(canvas); } catch (error) {
@@ -131,59 +167,248 @@
     }
   }
 
-  function leaveRoom(station) {
+  function leaveRoom() {
     cancelAnimationFrame(frame);
     stopControls();
+    chooseProp(null);
     room.hidden = true;
     service.hidden = false;
-    if (!station) {
-      window.scrollTo(0, 0);
-      get("enter-room").focus({ preventScroll: true });
-      return;
-    }
-    const target = get(station.id);
-    const heading = target.querySelector("h2");
-    heading.tabIndex = -1;
-    heading.focus({ preventScroll: true });
-    target.scrollIntoView({ block: "nearest" });
+    window.scrollTo(0, 0);
+    get("enter-room").focus({ preventScroll: true });
   }
 
+  function openStation() {
+    if (!nearby || stationDialog.open) return;
+    stopControls();
+    const currentStation = nearby;
+    get("room-station-title").textContent = currentStation.title;
+    stationContent.append(get("cafe-orders"));
+    if (currentStation.id !== "cafe-orders") stationContent.append(get(currentStation.id));
+    get("room-bell").hidden = currentStation.id !== "cafe-orders";
+    get("room-bell-status").textContent = "";
+    stationDialog.showModal();
+  }
+
+  stationDialog.addEventListener("close", () => {
+    for (const child of [...stationContent.children]) stationHomes.get(child.id).after(child);
+    clearTimeout(bellTimer);
+    canvas.focus({ preventScroll: true });
+  });
+
+  for (const action of ["cook", "quick-serve", "serve", "next-customer", "start-judging", "replay"]) {
+    get(action).addEventListener("click", () => {
+      if (!room.hidden) {
+        renderer?.build();
+        location.dataset.ready = "";
+      }
+    });
+  }
+
+  get("room-bell").addEventListener("click", () => {
+    get("room-bell-status").textContent = "Ding! The service bell rang.";
+    clearTimeout(bellTimer);
+    bellTimer = setTimeout(() => { get("room-bell-status").textContent = ""; }, 1800);
+    if (!window.AudioContext) return;
+    audio ??= new AudioContext();
+    audio.resume().then(() => {
+      const now = audio.currentTime;
+      const note = audio.createOscillator();
+      const volume = audio.createGain();
+      note.type = "sine";
+      note.frequency.value = 880;
+      volume.gain.setValueAtTime(0.075, now);
+      volume.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      note.connect(volume);
+      volume.connect(audio.destination);
+      note.start(now);
+      note.stop(now + 0.36);
+    }).catch(() => {});
+  });
+
   get("enter-room").addEventListener("click", showRoom);
-  get("leave-room").addEventListener("click", () => leaveRoom());
-  useButton.addEventListener("click", () => { if (nearby) leaveRoom(nearby); });
+  get("leave-room").addEventListener("click", leaveRoom);
+  get("close-room-station").addEventListener("click", () => stationDialog.close());
+  useButton.addEventListener("click", openStation);
+
   function updateRoomName() {
     get("room-title").textContent = `Inside ${preferences.name}`;
   }
 
+  function saveDecor() {
+    try { localStorage.setItem(roomKey, JSON.stringify(decor)); } catch { /* Keep this session's choices. */ }
+  }
+
+  function syncDecorUi() {
+    form.elements.walls.value = preferences.theme;
+    for (const field of ["benches", "rug", "decorations"]) form.elements[field].value = decor[field];
+    document.body.dataset.benches = decor.benches;
+    document.body.dataset.rug = decor.rug;
+    get("service-accent").textContent = { plants: "🪴", lights: "💡", art: "🐾" }[decor.decorations];
+    const miniature = decor.items.map(({ kind, x, y, z }) => {
+      const piece = document.createElement("span");
+      piece.textContent = props[kind].icon;
+      piece.style.left = `${50 + x * 7.4}%`;
+      piece.style.bottom = `${25 + (5.6 - z) * 4 + y * 28}px`;
+      return piece;
+    });
+    get("service-props").replaceChildren(...miniature);
+    get("room-undo").disabled = !decor.items.length;
+  }
+
+  function updateDecor() {
+    saveDecor();
+    syncDecorUi();
+    renderer?.build();
+  }
+
   get("open-design").addEventListener("click", stopControls);
   get("design-form").addEventListener("submit", () => {
-    if (room.hidden) return;
-    updateRoomName();
-    renderer?.build();
+    syncDecorUi();
+    if (!room.hidden) {
+      updateRoomName();
+      renderer?.build();
+    }
   });
-  get("decorate-room").addEventListener("click", () => {
+  get("decorate-room").addEventListener("click", (event) => {
+    editor.hidden = !editor.hidden;
+    event.currentTarget.setAttribute("aria-expanded", !editor.hidden);
     stopControls();
-    for (const field of Object.keys(decor)) form.elements[field].value = decor[field] || preferences.theme;
-    editor.showModal();
+    chooseProp(null);
+    syncDecorUi();
   });
+  form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("change", (event) => {
     const { name, value } = event.target;
-    if (!Object.hasOwn(decor, name)) return;
-    decor[name] = value;
-    try { localStorage.setItem(roomKey, JSON.stringify(decor)); } catch { /* Keep this session's choices. */ }
-    renderer?.build();
+    if (name === "walls") {
+      preferences.theme = value;
+      applyDesign();
+      save();
+    } else if (Object.hasOwn(decor, name)) {
+      decor[name] = value;
+    }
+    updateDecor();
   });
 
+  function chooseProp(kind) {
+    chosenProp = kind;
+    room.toggleAttribute("data-placing", Boolean(kind));
+    for (const button of propButtons) button.setAttribute("aria-pressed", button.dataset.prop === kind);
+    get("room-place").disabled = !kind;
+    decorStatus.textContent = kind
+      ? `Place a ${props[kind].name.toLowerCase()} on a clear spot.`
+      : "Drag an item onto the room, or select one and tap a spot.";
+  }
+
+  function findPlacement(kind, clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    const side = ((clientX - rect.left) * 2 / rect.width - 1) * rect.width / rect.height / 1.54;
+    const up = (1 - (clientY - rect.top) * 2 / rect.height) / 1.54;
+    const forward = Math.cos(player.pitch) - up * Math.sin(player.pitch);
+    const rayY = Math.sin(player.pitch) + up * Math.cos(player.pitch);
+    if (rayY >= -0.005) return null;
+    const rayX = side * Math.cos(player.yaw) + forward * Math.sin(player.yaw);
+    const rayZ = side * Math.sin(player.yaw) - forward * Math.cos(player.yaw);
+    function at(y) {
+      const distance = (y - 1.58) / rayY;
+      return { kind, x: player.x + rayX * distance, y, z: player.z + rayZ * distance };
+    }
+    const inside = (point, item, margin = 0) => Math.abs(point.x - item.x) < item.w / 2 + margin
+      && Math.abs(point.z - item.z) < item.d / 2 + margin;
+    let target = at(0);
+    for (const obstacle of obstacles) {
+      const tabletop = at(tables.includes(obstacle) ? 0.95 : 1.045);
+      if (!inside(tabletop, obstacle)) continue;
+      if (!props[kind].bench || obstacle.id === "cafe-cabinet" || !inside(tabletop, obstacle, -0.11)) return null;
+      if (tabletop.y > target.y) target = tabletop;
+    }
+    if (Math.abs(target.x) > 5.51 || Math.abs(target.z) > 5.51
+        || Math.hypot(target.x - player.x, target.z - player.z) < 0.46
+        || (!target.y && obstacles.some((item) => inside(target, item, 0.19)))
+        || decor.items.some((item) => Math.abs(item.y - target.y) < 0.12
+          && Math.hypot(item.x - target.x, item.z - target.z) < (props[item.kind].size + props[kind].size) / 3)) return null;
+    return target;
+  }
+
+  function placeProp(kind, x, y) {
+    if (!renderer || decor.items.length >= itemLimit) {
+      decorStatus.textContent = renderer ? "The room is full. Undo a placement to make space." : "Open the 3D room to place an item.";
+      return;
+    }
+    const spot = findPlacement(kind, x, y);
+    if (!spot) {
+      decorStatus.textContent = "Try a clear spot on the floor or a bench.";
+      return;
+    }
+    decor.items.push(spot);
+    chooseProp(null);
+    updateDecor();
+    decorStatus.textContent = `${props[kind].name} placed.`;
+  }
+
+  get("room-place").addEventListener("click", () => {
+    if (!chosenProp) return;
+    const rect = canvas.getBoundingClientRect();
+    placeProp(chosenProp, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  });
+  get("room-undo").addEventListener("click", () => {
+    if (decor.items.pop()) {
+      updateDecor();
+      decorStatus.textContent = "Last decoration removed.";
+    }
+  });
+
+  for (const button of propButtons) {
+    button.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || paletteDrag) return;
+      paletteDrag = { id: event.pointerId, button, x: event.clientX, y: event.clientY, moved: false };
+      button.setPointerCapture(event.pointerId);
+    });
+    button.addEventListener("pointermove", (event) => {
+      if (paletteDrag?.button !== button || paletteDrag.id !== event.pointerId) return;
+      if (Math.hypot(event.clientX - paletteDrag.x, event.clientY - paletteDrag.y) > 8) paletteDrag.moved = true;
+      if (!paletteDrag.moved) return;
+      ghost.hidden = false;
+      ghost.toggleAttribute("data-valid", Boolean(renderer && findPlacement(button.dataset.prop, event.clientX, event.clientY)));
+      ghost.textContent = props[button.dataset.prop].icon;
+      ghost.style.left = `${event.clientX}px`;
+      ghost.style.top = `${event.clientY}px`;
+    });
+    button.addEventListener("pointerup", (event) => {
+      if (paletteDrag?.button !== button || paletteDrag.id !== event.pointerId) return;
+      const kind = button.dataset.prop;
+      if (paletteDrag.moved) {
+        chooseProp(kind);
+        placeProp(kind, event.clientX, event.clientY);
+      } else {
+        chooseProp(chosenProp === kind ? null : kind);
+      }
+      paletteDrag = null;
+      ghost.hidden = true;
+    });
+    button.addEventListener("lostpointercapture", () => {
+      if (paletteDrag?.button === button) paletteDrag = null;
+      ghost.hidden = true;
+    });
+    button.addEventListener("click", (event) => {
+      if (event.detail === 0) chooseProp(chosenProp === button.dataset.prop ? null : button.dataset.prop);
+    });
+  }
+
+  syncDecorUi();
+
   document.addEventListener("keydown", (event) => {
-    if (room.hidden || !renderer || editor.open || dialog.open || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (room.hidden || !renderer || stationDialog.open || dialog.open || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.target.matches?.("select, input, textarea")) return;
     const key = event.key.toLowerCase();
     if (movement.includes(key)) {
       event.preventDefault();
       keys.add(key);
     } else if (key === "e" && nearby && !event.repeat) {
-      leaveRoom(nearby);
+      openStation();
     } else if (key === "escape") {
-      leaveRoom();
+      if (chosenProp) chooseProp(null);
+      else leaveRoom();
     }
   });
   document.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
@@ -192,14 +417,21 @@
   canvas.addEventListener("pointerdown", (event) => {
     if (drag || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, travel: 0 };
   });
   canvas.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
+    drag.travel += Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
+    if (chosenProp && drag.travel < 8) return;
     player.yaw += (event.clientX - drag.x) * 0.0055;
     player.pitch = clamp(player.pitch - (event.clientY - drag.y) * 0.005, -0.72, 0.65);
     drag.x = event.clientX;
     drag.y = event.clientY;
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    if (drag?.id === event.pointerId && chosenProp && drag.travel < 8) {
+      placeProp(chosenProp, event.clientX, event.clientY);
+    }
   });
   canvas.addEventListener("lostpointercapture", (event) => {
     if (drag?.id === event.pointerId) drag = null;
@@ -370,7 +602,7 @@
     function build() {
       vertices = [];
       sprites = [];
-      const [wall, trim, ceiling] = walls[decor.walls || preferences.theme] || walls.rose;
+      const [wall, trim, ceiling] = walls[preferences.theme] || walls.rose;
       const [base, top, edge] = finishes[decor.benches];
       const plaster = "#fff4de";
 
@@ -500,6 +732,23 @@
           box(x, 2.21, -5.78, 0.70, 0.70, 0.055, plaster);
           sprites.push({ entry: texture(icon, () => textImage(icon, edge, null, true)), x, y: 2.55,
             z: -5.737, width: 0.56, height: 0.56, fixed: true });
+        }
+      }
+
+      for (const { kind, x, y, z } of decor.items) {
+        if (kind === "stool") {
+          box(x, y + 0.43, z, 0.52, 0.10, 0.52, top);
+          for (const dx of [-0.17, 0.17]) for (const dz of [-0.17, 0.17]) {
+            box(x + dx, y, z + dz, 0.08, 0.43, 0.08, base);
+          }
+        } else if (kind === "bed") {
+          box(x, y, z, 0.89, 0.12, 0.65, trim);
+          box(x, y + 0.12, z, 0.70, 0.055, 0.48, plaster);
+          box(x, y + 0.12, z - 0.28, 0.89, 0.15, 0.09, trim);
+          for (const dx of [-0.4, 0.4]) box(x + dx, y + 0.12, z, 0.09, 0.15, 0.62, trim);
+        } else {
+          const { icon, size } = props[kind];
+          item(icon, x, y + size * 0.49, z, size);
         }
       }
 

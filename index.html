@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f3e8">
   <title>The Woof Cafe</title>
-  <link rel="stylesheet" href="style.css?v=4">
-  <script src="game.js?v=4" defer></script>
-  <script src="room.js?v=4.1" defer></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script src="game.js?v=5" defer></script>
+  <script src="room.js?v=5" defer></script>
 </head>
 <body data-theme="rose">
   <header class="topbar">
@@ -39,7 +39,9 @@
     <section class="shop" aria-label="Café counter">
       <div class="shop-scene">
         <div class="shop-window" aria-hidden="true"><div class="sun"></div><div class="hill"></div></div>
-        <div class="shop-shelf" aria-hidden="true"><span>🪴</span><span>🫙</span><span>☕</span></div>
+        <div class="shop-shelf" aria-hidden="true"><span id="service-accent">🪴</span><span>🫙</span><span>☕</span></div>
+        <div class="service-rug" aria-hidden="true"></div>
+        <div id="service-props" aria-hidden="true"></div>
         <h1 id="cafe-title">The Woof Cafe</h1>
         <div class="awning" aria-hidden="true"></div>
         <div class="scene-dog"><img id="customer-image" src="dog_chihuahua.png" alt=""></div>
@@ -111,11 +113,12 @@
     <div class="room-bar">
       <div><h1 id="room-title">Explore café</h1><p>Walk through your kitchen and make it your own.</p></div>
       <div class="room-actions">
-        <button class="primary" id="decorate-room" type="button">✦ Decorate</button>
+        <button class="primary" id="decorate-room" type="button" aria-expanded="false" aria-controls="room-decor">✦ Decorate</button>
         <button class="outline" id="leave-room" type="button">Back to service</button>
       </div>
     </div>
 
+    <div class="room-layout">
     <div class="room-view">
       <canvas id="room-canvas" tabindex="0" aria-label="First-person café view" aria-describedby="room-help"></canvas>
       <div class="room-reticle" aria-hidden="true"></div>
@@ -130,24 +133,47 @@
       </div>
       <button class="primary room-use" id="room-use" type="button" hidden></button>
     </div>
-    <p class="room-help" id="room-help">WASD to move · Drag or use arrow keys to look and move · Approach a station and press E to use it.</p>
+    <aside id="room-decor" class="decor-strip" aria-labelledby="room-decor-title" hidden>
+      <h2 id="room-decor-title">Decorate</h2>
+      <div id="room-palette" class="decor-palette" role="group" aria-label="Items to place">
+        <button class="tile" type="button" data-prop="plant" aria-pressed="false"><span aria-hidden="true">🪴</span>Plant</button>
+        <button class="tile" type="button" data-prop="flowers" aria-pressed="false"><span aria-hidden="true">💐</span>Flowers</button>
+        <button class="tile" type="button" data-prop="lamp" aria-pressed="false"><span aria-hidden="true">🏮</span>Lamp</button>
+        <button class="tile" type="button" data-prop="stool" aria-pressed="false"><span aria-hidden="true">🪑</span>Stool</button>
+        <button class="tile" type="button" data-prop="jar" aria-pressed="false"><span aria-hidden="true">🫙</span>Treat jar</button>
+        <button class="tile" type="button" data-prop="bed" aria-pressed="false"><span aria-hidden="true">🧺</span>Dog bed</button>
+      </div>
+      <p id="room-decor-status" class="room-help" role="status">Drag an item onto the room, or select one and tap a spot.</p>
+      <div class="decor-actions">
+        <button id="room-place" class="outline" type="button" disabled>Place at marker</button>
+        <button id="room-undo" class="outline" type="button" disabled>Undo last</button>
+      </div>
+      <form id="room-decor-form">
+        <label for="room-walls">Wall colour</label>
+        <select name="walls" id="room-walls"><option value="rose">Strawberry</option><option value="mint">Garden Mint</option><option value="blue">Blueberry</option></select>
+        <label for="room-benches">Bench finish</label>
+        <select name="benches" id="room-benches"><option value="oak">Honey oak</option><option value="walnut">Dark walnut</option><option value="cream">Vanilla cream</option></select>
+        <label for="room-rug">Floor rug</label>
+        <select name="rug" id="room-rug"><option value="stripe">Striped</option><option value="checker">Checkerboard</option><option value="none">Bare floor</option></select>
+        <label for="room-decorations">Finishing touches</label>
+        <select name="decorations" id="room-decorations"><option value="plants">Houseplants</option><option value="lights">String lights</option><option value="art">Paw-print artwork</option></select>
+      </form>
+    </aside>
+    </div>
+    <div id="room-drag-item" aria-hidden="true" hidden></div>
+    <p class="room-help" id="room-help">WASD to move · Drag to look, or use ← / → to turn and Page Up / Down to tilt · Press E near a station to use it.</p>
     <p class="room-help" id="room-touch-help">Use the arrows to move and drag the view to look around. Walk up to a station to use it.</p>
     <p class="room-help" id="room-error" role="status" hidden>3D rendering is unavailable in this browser. You can return to service or save décor for a browser that supports 3D.</p>
   </main>
 
-  <dialog id="room-decor" aria-labelledby="room-decor-title">
-    <form id="room-decor-form" method="dialog">
-      <div class="dialog-heading"><h2 id="room-decor-title">Decorate your café</h2><button class="outline" type="submit" aria-label="Close decorations">✕</button></div>
-      <label for="room-walls">Wall colour</label>
-      <select name="walls" id="room-walls"><option value="rose">Strawberry</option><option value="mint">Garden Mint</option><option value="blue">Blueberry</option></select>
-      <label for="room-benches">Bench finish</label>
-      <select name="benches" id="room-benches"><option value="oak">Honey oak</option><option value="walnut">Dark walnut</option><option value="cream">Vanilla cream</option></select>
-      <label for="room-rug">Floor rug</label>
-      <select name="rug" id="room-rug"><option value="stripe">Striped</option><option value="checker">Checkerboard</option><option value="none">Bare floor</option></select>
-      <label for="room-decorations">Finishing touches</label>
-      <select name="decorations" id="room-decorations"><option value="plants">Houseplants</option><option value="lights">String lights</option><option value="art">Paw-print artwork</option></select>
-      <button class="primary" type="submit">Done</button>
-    </form>
+  <dialog id="room-station" aria-labelledby="room-station-title">
+    <div class="dialog-heading">
+      <h2 id="room-station-title">Station</h2>
+      <button class="outline" id="close-room-station" type="button">Back to walking</button>
+    </div>
+    <div id="room-station-content"></div>
+    <button class="outline" id="room-bell" type="button" hidden>🔔 Ring counter bell</button>
+    <p class="feedback" id="room-bell-status" role="status"></p>
   </dialog>
 
   <dialog id="design-dialog" aria-labelledby="design-title">
