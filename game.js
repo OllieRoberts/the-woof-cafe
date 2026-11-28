@@ -64,6 +64,15 @@ const starsToQualify = 3;
 const saveKey = "the-woof-cafe-v2";
 const defaultName = "The Woof Cafe";
 const rushSeconds = 60;
+const cafeShopItems = {
+  neonBowl: { name: "Rainbow water bowl", icon: "🌈", price: 12 },
+  cupcakeStand: { name: "Cupcake stand", icon: "🧁", price: 16 },
+  fern: { name: "Parlour fern", icon: "🌿", price: 24 },
+  loungeChair: { name: "Lounge chair", icon: "🛋️", price: 32 },
+  jukebox: { name: "Jukebox", icon: "🎵", price: 40 },
+};
+const wallet = { coins: 0, unlocked: [] };
+const cafeShop = document.getElementById("cafe-shop");
 let rush = null;
 let storyDay;
 let bestScore = 0;
@@ -100,6 +109,10 @@ try {
     Object.assign(preferences, saved.preferences);
     day = saved.day || day;
     bestScore = saved.bestScore || 0;
+    if (Number.isSafeInteger(saved.wallet?.coins) && saved.wallet.coins >= 0) wallet.coins = saved.wallet.coins;
+    if (Array.isArray(saved.wallet?.unlocked)) {
+      wallet.unlocked = [...new Set(saved.wallet.unlocked.filter((id) => Object.hasOwn(cafeShopItems, id)))];
+    }
   } else {
     const legacy = JSON.parse(localStorage.getItem("the-woof-cafe-v1"));
     if (legacy) {
@@ -121,7 +134,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(saveKey, JSON.stringify({ preferences, day: rush ? storyDay : day, bestScore }));
+    localStorage.setItem(saveKey, JSON.stringify({ preferences, day: rush ? storyDay : day, bestScore, wallet }));
   } catch {
     // Keep playing with the current session state.
   }
@@ -137,6 +150,60 @@ const recipePicker = get("recipes");
 let recipeId = currentOrder().recipe;
 const added = new Set();
 let selectedTreat = null;
+
+const shopButtons = new Map();
+const formatCoins = (coins) => `${coins} Paw Coin${coins === 1 ? "" : "s"}`;
+
+function ownsCafeItem(id) {
+  return wallet.unlocked.includes(id);
+}
+
+for (const [id, item] of Object.entries(cafeShopItems)) {
+  const row = document.createElement("li");
+  const label = document.createElement("span");
+  label.textContent = item.icon + " " + item.name;
+  label.id = `cafe-item-${id}`;
+  const button = document.createElement("button");
+  button.className = "outline";
+  button.type = "button";
+  button.setAttribute("aria-describedby", label.id);
+  button.addEventListener("click", () => {
+    if (ownsCafeItem(id) || wallet.coins < item.price) return;
+    wallet.coins -= item.price;
+    wallet.unlocked.push(id);
+    save();
+    renderWallet();
+    get("cafe-shop-status").textContent = `${item.name} unlocked in Decorate.`;
+    document.dispatchEvent(new Event("cafe-purchase"));
+  });
+  row.append(label, button);
+  get("cafe-shop-items").append(row);
+  shopButtons.set(id, button);
+}
+
+function renderWallet() {
+  const balance = formatCoins(wallet.coins);
+  get("cafe-balance").textContent = balance;
+  get("open-cafe-shop").setAttribute("aria-label", `Café shop · ${balance}`);
+  get("shop-balance").textContent = `Your balance · ${balance}`;
+  for (const [id, button] of shopButtons) {
+    const item = cafeShopItems[id];
+    const owned = ownsCafeItem(id);
+    button.disabled = owned || wallet.coins < item.price;
+    button.textContent = owned ? "Owned" : `Buy · ${item.price} coins`;
+  }
+}
+
+function openCafeShop() {
+  if (rush && !rush.finished) return;
+  get("cafe-shop-status").textContent = "";
+  renderWallet();
+  if (!cafeShop.open) cafeShop.showModal();
+}
+
+get("open-cafe-shop").addEventListener("click", openCafeShop);
+get("open-decor-shop").addEventListener("click", openCafeShop);
+get("close-cafe-shop").addEventListener("click", () => cafeShop.close());
 
 function makeTile(icon, label) {
   const button = document.createElement("button");
@@ -238,6 +305,8 @@ function renderOrder() {
     orderText.replaceChildren(customer.line + " I'd like the ", treat, ", please.");
   }
 
+  if (day.phase !== "ordering" && day.lastReward) orderText.append(` +${formatCoins(day.lastReward)}.`);
+
   const stars = get("stars");
   const filled = isJudge ? approved : Math.min(day.stars, starsToQualify);
   stars.textContent = "★".repeat(filled) + "☆".repeat(3 - filled);
@@ -332,6 +401,11 @@ get("serve").addEventListener("click", () => {
 function serveRecipe(servedRecipe) {
   const { recipe } = currentOrder();
   const isJudge = day.customerIndex >= customerSlots;
+  if (servedRecipe === recipe) {
+    day.lastReward = rush ? 4 : isJudge ? 12 : 8;
+    wallet.coins += day.lastReward;
+    renderWallet();
+  }
   if (servedRecipe !== recipe) {
     resetStreak();
     get("serve-feedback").textContent = `They'd still like the ${recipes[recipe].name}. Try again!`;
@@ -370,6 +444,7 @@ function nextOrder() {
 function openOrder(index) {
   day.customerIndex = index;
   day.phase = "ordering";
+  day.lastReward = 0;
   recipeId = currentOrder().recipe;
   selectedTreat = day.stock[recipeId] ? recipeId : null;
   added.clear();
@@ -399,6 +474,7 @@ function renderMode() {
     ? "Fast orders earn bonus points. Every third correct order in a row adds 3 seconds."
     : "Serve customers and earn the Gold Paw Award.";
   get("start-rush").hidden = Boolean(rush);
+  get("open-cafe-shop").disabled = Boolean(rush && !rush.finished);
   get("enter-room").hidden = Boolean(rush);
   get("exit-rush").hidden = !rush;
   get("rush-stats").hidden = !rush;
@@ -414,7 +490,7 @@ function renderRushOrder(order, customer) {
   customerName.textContent = rush.finished ? rush.result : customer.name;
   get("customer-image").src = `dog_${order.dog}.png`;
   if (rush.finished) {
-    get("order-text").textContent = `You served ${rush.served} dogs and scored ${rush.score} points. Best streak: ${rush.longest}.`;
+    get("order-text").textContent = `You served ${rush.served} dogs and scored ${rush.score} points. Earned ${formatCoins(rush.coinsEarned)}. Best streak: ${rush.longest}.`;
   } else {
     const treat = document.createElement("strong");
     treat.textContent = recipes[order.recipe].name;
@@ -451,7 +527,7 @@ function startRush() {
   const now = performance.now();
   rush = {
     deadline: now + rushSeconds * 1000, orderStarted: now,
-    score: 0, streak: 0, longest: 0, served: 0, finished: false,
+    score: 0, coinsEarned: 0, streak: 0, longest: 0, served: 0, finished: false,
     timer: setInterval(() => {
       if (canPlayRush()) updateRushStats();
     }, 100),
@@ -488,6 +564,7 @@ function resetStreak() {
 function scoreRushOrder() {
   const now = performance.now();
   rush.served += 1;
+  rush.coinsEarned += day.lastReward;
   rush.streak += 1;
   rush.longest = Math.max(rush.longest, rush.streak);
   const fast = now - rush.orderStarted < 5000;
@@ -495,6 +572,7 @@ function scoreRushOrder() {
   const express = rush.served % 4 === 0;
   const points = 10 + (fast ? (express ? 15 : 5) : 0) + Math.min(rush.streak - 1, 4) * 2;
   rush.score += points;
+  const reward = day.lastReward;
   if (extraTime) rush.deadline = Math.min(now + rushSeconds * 1000, rush.deadline + 3000);
   if (rush.served === day.queue.length) {
     finishRush("You served the whole queue!");
@@ -503,7 +581,7 @@ function scoreRushOrder() {
 
   rush.orderStarted = now;
   openOrder(day.customerIndex + 1);
-  get("kitchen-feedback").textContent = `+${points} points${fast ? (express ? " · Express bonus!" : " · Speed bonus!") : ""}${extraTime ? " · +3 seconds!" : ""}`;
+  get("kitchen-feedback").textContent = `+${points} points · +${formatCoins(reward)}${fast ? (express ? " · Express bonus!" : " · Speed bonus!") : ""}${extraTime ? " · +3 seconds!" : ""}`;
   get("customer-image").animate(
     [{ opacity: 0.65 }, { opacity: 1 }],
     { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220 },
@@ -524,7 +602,7 @@ get("exit-rush").addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (!rush || rush.finished || event.repeat || event.ctrlKey || event.metaKey || event.altKey
+  if (!rush || rush.finished || cafeShop.open || event.repeat || event.ctrlKey || event.metaKey || event.altKey
       || event.target.matches?.("input, select, textarea, [contenteditable]")) return;
   const index = event.key.length === 1 ? ingredientKeys.indexOf(event.key) : -1;
   if (index >= 0) {
@@ -553,5 +631,6 @@ designForm.addEventListener("submit", (event) => {
 });
 
 applyDesign();
+renderWallet();
 save();
 render();

@@ -24,6 +24,10 @@ The **Bathroom** door is on the right-hand side of the seating lounge. Walk up a
 
 Walk to the front door from the seating lounge. Use **E** or the door action to open it. Follow the path through the garden to the fenced dog play pen, open its gate, and choose **Toss ball** to play fetch with Mochi. Both the door and gate work from either side.
 
+## Paw Coins and the café shop
+
+Correctly served orders earn 8 Paw Coins for a regular customer, 12 for a judge and 4 in Rush Mode. Open the café shop from the coin balance, or choose **Shop for more décor** in the first-person decorating strip. Purchased items unlock permanently for placement. Your coin balance and purchases save in your browser.
+
 ## Rush Mode
 
 Select **Start Rush** for a 60-second timed shift. Correct orders earn points and boost your streak. Serve within five seconds for bonus points, and earn three extra seconds every three correct orders in a row. Every fourth order is an Express order with a bigger speed bonus. On a keyboard, use the ingredient keys shown on the tiles and press **S** to make and serve. The shift ends when the clock runs out or you serve all 18 orders. Your best score saves in the browser, and you can return to your saved Café Day at any time.

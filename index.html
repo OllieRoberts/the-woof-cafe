@@ -5,15 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f3e8">
   <title>The Woof Cafe</title>
-  <link rel="stylesheet" href="style.css?v=7">
-  <script src="game.js?v=7" defer></script>
-  <script src="room.js?v=8" defer></script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <script src="game.js?v=9" defer></script>
+  <script src="room.js?v=9" defer></script>
 </head>
 <body data-theme="rose">
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">🐾</span> The Woof Cafe</a>
-      <button class="outline" type="button" id="open-design">✦ <span>Design café</span></button>
+      <div class="topbar-actions">
+        <button class="outline wallet-button" id="open-cafe-shop" type="button"><span aria-hidden="true">🪙</span> <span id="cafe-balance">0 Paw Coins</span> <span class="shop-button-label">· Shop</span></button>
+        <button class="outline" type="button" id="open-design">✦ <span>Design café</span></button>
+      </div>
     </div>
   </header>
 
@@ -151,6 +154,7 @@
         <button class="tile" type="button" data-prop="clock" aria-pressed="false"><span aria-hidden="true">🕰️</span>Table clock</button>
         <button class="tile" type="button" data-prop="sideTable" aria-pressed="false"><span aria-hidden="true">🪵</span>Side table</button>
       </div>
+      <button class="outline" id="open-decor-shop" type="button">Shop for more décor</button>
       <p id="room-decor-status" class="room-help" role="status">Drag an item onto the room, or select one and tap a spot.</p>
       <div class="decor-actions">
         <button id="room-place" class="outline" type="button" disabled>Place at marker</button>
@@ -176,6 +180,18 @@
     <p class="room-help" id="room-touch-help">Use the arrows to move and drag the view to look around. Walk up to a station, door or gate to use it.</p>
     <p class="room-help" id="room-error" role="status" hidden>3D rendering is unavailable in this browser. You can return to service or save décor for a browser that supports 3D.</p>
   </main>
+
+  <dialog id="cafe-shop" aria-labelledby="cafe-shop-title">
+    <div class="dialog-heading">
+      <h2 id="cafe-shop-title">Café shop</h2>
+      <button class="outline" id="close-cafe-shop" type="button">Close</button>
+    </div>
+    <p class="shop-balance" id="shop-balance"></p>
+    <p class="shop-help">Earn 8 Paw Coins per regular order, 12 per judge and 4 per Rush order.</p>
+    <p class="shop-help">Buy a decoration once, then place it from <strong>Explore café → Decorate</strong>.</p>
+    <ul class="cafe-shop-items" id="cafe-shop-items"></ul>
+    <p class="feedback" id="cafe-shop-status" role="status"></p>
+  </dialog>
 
   <dialog id="room-station" aria-labelledby="room-station-title">
     <div class="dialog-heading">

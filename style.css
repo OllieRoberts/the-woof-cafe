@@ -197,3 +197,20 @@ body[data-rug="none"] .service-rug { display: none; }
 .placed-label { display: block; margin: 12px 0 5px; font-size: 12px; font-weight: 700; }
 #room-placed { width: 100%; min-height: 34px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 12px; }
 #room-remove { width: 100%; margin-top: 5px; min-height: 34px; padding: 4px; font-size: 11px; }
+
+.topbar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.wallet-button { white-space: nowrap; }
+#cafe-shop { width: min(455px, calc(100% - 26px)); max-height: calc(100dvh - 24px); }
+.shop-balance { color: var(--deep); font-size: 17px; font-weight: 750; }
+.shop-help { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.cafe-shop-items { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; }
+.cafe-shop-items li { display: flex; justify-content: space-between; align-items: center; gap: 9px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 9px; font-weight: 650; font-size: 14px; }
+.cafe-shop-items button { min-height: 36px; padding: 5px 8px; white-space: nowrap; font-size: 12px; }
+#open-decor-shop { margin-top: 8px; width: 100%; min-height: 36px; padding: 5px; font-size: 12px; }
+@media (max-width: 460px) {
+  .topbar-inner { gap: 7px; padding-block: 7px; }
+  .brand { font-size: 18px; }
+  .topbar-actions button { min-height: 34px; padding: 4px 7px; font-size: 12px; }
+  .shop-button-label { display: none; }
+}
+.decor-palette small { display: block; font-size: 10px; color: var(--muted); }

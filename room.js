@@ -10,7 +10,6 @@
   const stationContent = get("room-station-content");
   const decorStatus = get("room-decor-status");
   const ghost = get("room-drag-item");
-  const propButtons = [...editor.querySelectorAll("[data-prop]")];
   const props = {
     plant: { name: "Plant", icon: "🪴", size: 0.62, height: 1.05, bench: true },
     flowers: { name: "Flowers", icon: "💐", size: 0.42, height: 0.52, bench: true },
@@ -27,6 +26,26 @@
     clock: { name: "Table clock", icon: "🕰️", size: 0.44, height: 0.42, bench: true },
     sideTable: { name: "Side table", icon: "🪵", size: 0.75, height: 0.66, bench: false },
   };
+  const premiumShapes = {
+    neonBowl: { size: 0.54, height: 0.16, bench: true },
+    cupcakeStand: { size: 0.53, height: 0.51, bench: true },
+    fern: { size: 0.85, height: 1.22, bench: true },
+    loungeChair: { size: 1.17, height: 1.03, bench: false },
+    jukebox: { size: 0.85, height: 1.42, bench: false },
+  };
+  const premiumButtons = new Map();
+  for (const [kind, shape] of Object.entries(premiumShapes)) {
+    const item = cafeShopItems[kind];
+    props[kind] = { ...item, ...shape };
+    const button = makeTile(item.icon, item.name);
+    button.dataset.prop = kind;
+    const price = document.createElement("small");
+    price.textContent = `🔒 ${item.price} coins`;
+    button.append(price);
+    get("room-palette").append(button);
+    premiumButtons.set(kind, { button, price });
+  }
+  const propButtons = [...editor.querySelectorAll("[data-prop]")];
   const itemLimit = 40;
   const layoutVersion = 2;
   const halfWidth = 10;
@@ -420,6 +439,10 @@
   }
 
   function syncDecorUi() {
+    for (const [kind, { button, price }] of premiumButtons) {
+      button.disabled = !ownsCafeItem(kind);
+      price.hidden = !button.disabled;
+    }
     form.elements.walls.value = preferences.theme;
     for (const field of ["benches", "rug", "decorations"]) form.elements[field].value = decor[field];
     document.body.dataset.benches = decor.benches;
@@ -448,6 +471,9 @@
     renderer?.build();
   }
 
+  document.addEventListener("cafe-purchase", syncDecorUi);
+  get("open-decor-shop").addEventListener("click", stopControls);
+  get("open-cafe-shop").addEventListener("click", stopControls);
   get("open-design").addEventListener("click", stopControls);
   get("design-form").addEventListener("submit", () => {
     syncDecorUi();
@@ -660,7 +686,7 @@
   syncDecorUi();
 
   document.addEventListener("keydown", (event) => {
-    if (room.hidden || !renderer || stationDialog.open || dialog.open || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (room.hidden || !renderer || stationDialog.open || dialog.open || cafeShop.open || event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.target.matches?.("select, input, textarea")) return;
     const key = event.key.toLowerCase();
     if (movement.includes(key)) {
@@ -899,6 +925,45 @@
           round(0, 0.31, 0, 0.37, 0.07, "#e1b784");
           round(-0.15, 0.37, 0.01, 0.12, 0.16, "#d5828b");
           round(0.12, 0.37, 0.03, 0.12, 0.12, "#8dad72");
+          break;
+        case "neonBowl":
+          round(0, 0, 0, 0.19, 0.04, "#e88ca8", 0.22);
+          round(0, 0.04, 0, 0.22, 0.044, "#f4b972", 0.24);
+          round(0, 0.083, 0, 0.24, 0.044, "#94c5a0", 0.265);
+          round(0, 0.128, 0, 0.219, 0.004, "#a5dfe5");
+          break;
+        case "cupcakeStand":
+          round(0, 0, 0, 0.19, 0.045, "#d9bb8a");
+          round(0, 0.044, 0, 0.065, 0.15, "#d9bb8a");
+          round(0, 0.19, 0, 0.255, 0.04, "#f6ead0");
+          for (const [dx, dz, color] of [[-0.116, 0.042, "#f2a0ad"], [0.096, 0.064, "#bea4cf"], [0.015, -0.105, "#f1cf9c"]]) {
+            round(dx, 0.23, dz, 0.068, 0.095, "#cd9a72", 0.088);
+            round(dx, 0.325, dz, 0.087, 0.075, color, 0.034);
+          }
+          break;
+        case "fern":
+          round(0, 0, 0, 0.21, 0.37, "#c28d60", 0.28);
+          round(0, 0.36, 0, 0.28, 0.07, "#dfb17d");
+          for (const [dx, dz, h] of [[0, 0, 0.68], [-0.23, 0.14, 0.57], [0.22, -0.15, 0.46], [-0.16, -0.16, 0.59], [0.13, 0.18, 0.50]]) {
+            cube(dx * 0.66, 0.42, dz * 0.66, 0.045, h, 0.045, "#6b8856");
+            cube(dx, 0.37 + h, dz, 0.25, 0.14, 0.16, "#79a171");
+            cube(dx * 1.21, 0.30 + h, dz * 1.21, 0.23, 0.12, 0.13, "#94b877");
+          }
+          break;
+        case "loungeChair":
+          for (const dx of [-0.41, 0.41]) for (const dz of [-0.36, 0.36]) cube(dx, 0, dz, 0.13, 0.14, 0.13, edge);
+          cube(0, 0.14, 0, 1.13, 0.24, 0.99, "#ac768b");
+          cube(0, 0.38, 0.07, 0.85, 0.12, 0.72, "#d099ae");
+          cube(0, 0.38, -0.41, 1.08, 0.63, 0.20, "#c88da4");
+          for (const dx of [-0.48, 0.48]) cube(dx, 0.38, 0, 0.17, 0.25, 0.96, "#ddadbc");
+          break;
+        case "jukebox":
+          cube(0, 0, 0, 0.82, 0.09, 0.51, "#5d474d");
+          cube(0, 0.09, 0, 0.76, 1.16, 0.47, "#87647e");
+          cube(0, 1.25, 0, 0.65, 0.12, 0.42, "#a97998");
+          cube(0, 0.32, 0.239, 0.54, 0.46, 0.025, "#4d405c");
+          cube(0, 0.87, 0.241, 0.55, 0.31, 0.025, "#f8c98f");
+          for (const dx of [-0.31, 0.31]) cube(dx, 0.24, 0.255, 0.05, 0.93, 0.03, "#e5a3b0");
           break;
         case "clock":
           cube(0, 0, 0, 0.41, 0.075, 0.29, edge);
