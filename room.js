@@ -108,9 +108,15 @@
 
   const garden = { halfWidth: 11.5, end: 28 };
   const pen = { x: 4.75, z: 21.0, w: 9.2, d: 10 };
-  const door = { title: "Café door", x: 0, z: halfDepth, width: 3, height: 2.53, open: false, angle: 0 };
-  const gate = { title: "Play pen gate", x: 4.75, z: pen.z - pen.d / 2, width: 2.65, height: 1.05, open: false, angle: 0 };
-  const portals = [door, gate];
+  const door = { title: "Café door", control: "café door", x: 0, z: halfDepth, width: 3, height: 2.53, open: false, angle: 0 };
+  const gate = { title: "Play pen gate", control: "play pen gate", x: 4.75, z: pen.z - pen.d / 2, width: 2.65, height: 1.05, open: false, angle: 0 };
+  const bathroom = { end: 15.6, north: 3.05, south: 8.20 };
+  const bathroomDoor = { title: "Bathroom door", control: "bathroom door", x: halfWidth, z: 6.34,
+    width: 2.28, height: 2.53, open: false, angle: 0, side: true };
+  const vanity = { x: 14.58, z: 4.09, w: 1.55, d: 0.95 };
+  const toilet = { x: 14.47, z: 7.08, w: 1.32, d: 1.04 };
+  const bathroomFixtures = [vanity, toilet];
+  const portals = [door, gate, bathroomDoor];
   const fenceLine = [
     { x: pen.x, z: pen.z + pen.d / 2, w: pen.w, d: 0.13 },
     { x: pen.x - pen.w / 2, z: pen.z, w: 0.13, d: pen.d },
@@ -141,6 +147,7 @@
 
   function areaAt(x, z) {
     if (z > halfDepth) return inside(x, z, pen) ? "Dog play pen" : "Café garden";
+    if (x > halfWidth) return "Bathroom";
     if (z >= 0.62) return "Seating lounge";
     return x < -3.2 ? "Kitchen" : "Ordering area";
   }
@@ -196,11 +203,17 @@
     return Math.hypot(dx, dz);
   }
 
-  function portalBlocks(portal, x, z) {
-    const dx = x - (portal.x - portal.width / 2);
+  function portalOffset(portal, x, z) {
+    const dx = x - portal.x;
     const dz = z - portal.z;
-    const along = dx * Math.cos(portal.angle) + dz * Math.sin(portal.angle);
-    const across = dz * Math.cos(portal.angle) - dx * Math.sin(portal.angle);
+    return portal.side ? [-dz, dx] : [dx, dz];
+  }
+
+  function portalBlocks(portal, x, z) {
+    const [offset, depth] = portalOffset(portal, x, z);
+    const alongHinge = offset + portal.width / 2;
+    const along = alongHinge * Math.cos(portal.angle) + depth * Math.sin(portal.angle);
+    const across = depth * Math.cos(portal.angle) - alongHinge * Math.sin(portal.angle);
     return along > -0.25 && along < portal.width + 0.19 && Math.abs(across) < 0.27;
   }
 
@@ -209,7 +222,13 @@
     if (nearFrontWall && Math.abs(x - door.x) > door.width / 2 - 0.25) return false;
     if (portals.some((portal) => portalBlocks(portal, x, z))) return false;
     if (z <= halfDepth) {
-      return Math.abs(x) < halfWidth - 0.34 && z > -halfDepth + 0.34
+      const hall = Math.abs(z - bathroomDoor.z) < bathroomDoor.width / 2 - 0.25;
+      if (Math.abs(x - halfWidth) < 0.34 && !hall) return false;
+      if (x > halfWidth) {
+        return x < bathroom.end - 0.30 && z > bathroom.north + 0.30 && z < bathroom.south - 0.30
+          && !bathroomFixtures.some((fixture) => inside(x, z, fixture, 0.24));
+      }
+      return x > -halfWidth + 0.34 && z > -halfDepth + 0.34
         && !obstacles.some((item) => inside(x, z, item, 0.23));
     }
     return Math.abs(x) < garden.halfWidth - 0.29 && z < garden.end - 0.29
@@ -218,8 +237,8 @@
 
   function useNearby() {
     if (portals.includes(nearby)) {
-      if (nearby.open && Math.abs(player.x - nearby.x) < nearby.width / 2 + 0.19
-          && Math.abs(player.z - nearby.z) < 0.65) {
+      const [along, across] = portalOffset(nearby, player.x, player.z);
+      if (nearby.open && Math.abs(along) < nearby.width / 2 + 0.19 && Math.abs(across) < 0.65) {
         location.textContent = "Step clear of the opening to close it.";
         return;
       }
@@ -261,8 +280,10 @@
     if (goes(0, dz)) player.z += dz;
 
     const area = areaAt(player.x, player.z);
-    const next = portals.find((portal) =>
-      Math.abs(player.x - portal.x) < portal.width / 2 + 0.55 && Math.abs(player.z - portal.z) < 1.45)
+    const next = portals.find((portal) => {
+      const [along, across] = portalOffset(portal, player.x, player.z);
+      return Math.abs(along) < portal.width / 2 + 0.55 && Math.abs(across) < 1.45;
+    })
       || stations.find((item) => distanceTo(item) < 1.05)
       || (area === "Dog play pen" ? fetch : undefined);
     if (next !== nearby || location.dataset.area !== area || !location.dataset.ready) {
@@ -276,7 +297,7 @@
       useButton.hidden = !nearby;
       useButton.disabled = nearby === fetch && fetchRound.active;
       if (portals.includes(nearby)) {
-        useButton.textContent = `${nearby.open ? "Close" : "Open"} ${nearby === door ? "café door" : "play pen gate"}`;
+        useButton.textContent = `${nearby.open ? "Close" : "Open"} ${nearby.control}`;
       } else if (nearby) useButton.textContent = nearby.action;
     }
   }
@@ -929,9 +950,9 @@
       return image;
     }
 
-    function sign(label, x, y, z, width, height, colour = "#503830", background = "#fff1d9", reverse = false) {
+    function sign(label, x, y, z, width, height, colour = "#503830", background = "#fff1d9", reverse = false, side = false) {
       const entry = texture(`sign:${label}:${colour}:${background}`, () => textImage(label, colour, background, false));
-      sprites.push({ entry, x, y, z, width, height, fixed: true, reverse });
+      sprites.push({ entry, x, y, z, width, height, fixed: true, reverse, side });
     }
 
     function item(icon, x, y, z, size) {
@@ -1025,15 +1046,15 @@
       box(jump.x, 0.37, jump.z, 0.13, 0.12, 1.73, "#f3e1a3");
     }
 
-    function drawOutdoorMotion() {
+    function drawMovingObjects() {
       const staticGeometry = vertices;
       vertices = [];
       const [, doorTrim] = walls[preferences.theme] || walls.rose;
       for (const portal of portals) {
         const start = vertices.length;
         const width = portal.width;
-        const edge = portal === door ? "#815943" : "#96764d";
-        const panel = portal === door ? doorTrim : "#d4ae76";
+        const edge = portal === gate ? "#96764d" : "#815943";
+        const panel = portal === bathroomDoor ? "#78a498" : portal === door ? doorTrim : "#d4ae76";
         box(0.10, 0, 0, 0.17, portal.height, 0.14, edge);
         box(width - 0.13, 0, 0, 0.17, portal.height, 0.14, edge);
         for (const y of [0.06, portal.height * 0.44, portal.height - 0.15]) {
@@ -1043,16 +1064,23 @@
           box(width / 2, 0.15, 0, width - 0.24, portal.height * 0.43, 0.10, panel);
           box(width / 2, portal.height * 0.47, 0, 0.11, portal.height * 0.47, 0.11, panel);
           box(width - 0.38, 0.99, 0, 0.13, 0.12, 0.28, "#e5bd68");
+        } else if (portal === bathroomDoor) {
+          box(width / 2, 0.10, 0, width - 0.21, portal.height - 0.21, 0.11, panel);
+          box(width / 2, 0.26, -0.07, width - 0.53, portal.height - 0.55, 0.025, "#89b3a6");
+          box(width - 0.38, 1.03, 0, 0.18, 0.08, 0.27, "#e5bd68");
         } else {
           for (let i = 1; i < 7; i++) box(i * width / 7, 0.11, 0, 0.085, portal.height - 0.15, 0.085, panel);
         }
-        const cos = Math.cos(portal.angle);
-        const sin = Math.sin(portal.angle);
+        const angle = portal.angle - (portal.side ? Math.PI / 2 : 0);
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        const hingeX = portal.x - (portal.side ? 0 : width / 2);
+        const hingeZ = portal.z + (portal.side ? width / 2 : 0);
         for (let i = start; i < vertices.length; i += 8) {
           const x = vertices[i];
           const z = vertices[i + 2];
-          vertices[i] = portal.x - width / 2 + x * cos - z * sin;
-          vertices[i + 2] = portal.z + x * sin + z * cos;
+          vertices[i] = hingeX + x * cos - z * sin;
+          vertices[i + 2] = hingeZ + x * sin + z * cos;
         }
       }
 
@@ -1071,6 +1099,66 @@
       return { entry: texture("shiba_inu", "dog_shiba_inu.png"), x: fetch.x + 1.04 * (1 - chase) + endX * chase,
         y: 0.56 + (fetchRound.active ? Math.abs(Math.sin(t * 14)) * 0.10 : 0),
         z: fetch.z + 0.7 + 2.55 * chase, width: 1.14, height: 1.12 };
+    }
+
+    function buildBathroom(wall, trim, ceiling) {
+      const { end, north, south } = bathroom;
+      const width = end - halfWidth;
+      const depth = south - north;
+      const x = halfWidth + width / 2;
+      const z = (north + south) / 2;
+      const { z: doorZ, width: opening, height } = bathroomDoor;
+      const minDoorZ = doorZ - opening / 2;
+      const maxDoorZ = doorZ + opening / 2;
+
+      for (const [from, to] of [[-halfDepth, minDoorZ], [maxDoorZ, halfDepth]]) {
+        const middle = (from + to) / 2;
+        box(halfWidth, 0, middle, 0.08, 3.6, to - from, wall);
+        box(halfWidth - 0.07, 0, middle, 0.10, 0.22, to - from, trim);
+      }
+      box(halfWidth, height, doorZ, 0.08, 3.6 - height, opening, wall);
+      for (const side of [-1, 1]) {
+        box(halfWidth, 0, doorZ + side * (opening / 2 + 0.06), 0.25, height + 0.16, 0.13, "#815943");
+      }
+      box(halfWidth, height, doorZ, 0.26, 0.16, opening + 0.25, "#815943");
+      box(halfWidth, -0.04, doorZ, 0.24, 0.045, opening, "#c9ad81");
+      sign("BATHROOM", halfWidth - 0.10, 2.97, doorZ, 2.24, 0.39, "#fff4df", trim, false, true);
+
+      for (const wallZ of [north, south]) {
+        box(x, 0, wallZ, width, 3.6, 0.12, "#efe5d4");
+        box(x, 0, wallZ + (wallZ === north ? 0.09 : -0.09), width, 1.09, 0.06, "#b9d3cc");
+      }
+      box(end, 0, z, 0.12, 3.6, depth, "#efe5d4");
+      box(end - 0.09, 0, z, 0.06, 1.09, depth, "#b9d3cc");
+      box(x, 3.57, z, width, 0.12, depth, ceiling);
+      box(x, -0.12, z, width, 0.09, depth, "#c4d8d1");
+      for (let row = 0; row < 8; row++) for (let col = 0; col < 9; col++) {
+        const tileX = halfWidth + (col + 0.5) * width / 9;
+        const tileZ = north + (row + 0.5) * depth / 8;
+        box(tileX, -0.052, tileZ, width / 9 - 0.012, 0.052, depth / 8 - 0.012, (row + col) % 2 ? "#e8eee9" : "#cbddd5");
+      }
+
+      box(vanity.x, 0, vanity.z, vanity.w, 0.90, vanity.d, "#85a69a");
+      box(vanity.x, 0.9, vanity.z, vanity.w + 0.05, 0.10, vanity.d + 0.05, "#f6f0e6");
+      cylinder(vanity.x, 1, vanity.z, 0.27, 0.16, "#e8ece8", 0.32);
+      cylinder(vanity.x, 1.158, vanity.z, 0.22, 0.004, "#a9c9ca");
+      box(vanity.x, 1.01, vanity.z - 0.34, 0.065, 0.36, 0.065, "#829195");
+      box(vanity.x, 1.32, vanity.z - 0.25, 0.065, 0.06, 0.24, "#829195");
+      box(vanity.x, 1.43, north + 0.10, 1.58, 1.18, 0.12, "#789c94");
+      box(vanity.x, 1.50, north + 0.18, 1.44, 1.04, 0.035, "#c2dadd");
+      box(vanity.x + 0.25, 1.57, north + 0.204, 0.14, 0.84, 0.007, "#d9ebeb");
+      cylinder(vanity.x + 0.55, 1.0, vanity.z + 0.08, 0.09, 0.23, "#ddaa87");
+      box(vanity.x + 0.55, 1.23, vanity.z + 0.08, 0.13, 0.05, 0.07, "#fff4e2");
+
+      cylinder(toilet.x - 0.29, 0, toilet.z, 0.24, 0.40, "#e8e8de", 0.34);
+      cylinder(toilet.x - 0.29, 0.39, toilet.z, 0.35, 0.14, "#f7f2e8");
+      cylinder(toilet.x - 0.29, 0.528, toilet.z, 0.25, 0.004, "#bdd5d9");
+      box(toilet.x + 0.37, 0.43, toilet.z, 0.39, 0.56, 0.72, "#f2eee6");
+      box(toilet.x + 0.37, 0.97, toilet.z, 0.42, 0.045, 0.76, "#fbf5e9");
+      box(toilet.x + 0.35, 1.013, toilet.z, 0.09, 0.025, 0.12, "#8c9c9a");
+      box(toilet.x - 0.43, 0.67, south - 0.16, 0.24, 0.11, 0.18, "#f9f5ed");
+      box(12.63, 0, 5.2, 1.38, 0.027, 1.11, "#8ba9a1");
+      box(13.15, 3.40, 5.53, 1.38, 0.15, 0.48, "#fff3cd");
     }
 
     function build() {
@@ -1096,11 +1184,10 @@
       box(door.x, door.height, halfDepth, door.width + 0.32, 0.15, 0.24, edge);
       box(door.x, -0.04, halfDepth, door.width, 0.045, 0.29, top);
       buildGarden();
-      for (const x of [-halfWidth, halfWidth]) {
-        box(x, 0, 0, 0.08, 3.6, 18, wall);
-        box(x * 0.99, 0, 0, 0.10, 0.22, 17.9, trim);
-        box(x * 0.99, 3.34, 0, 0.10, 0.10, 17.9, trim);
-      }
+      box(-halfWidth, 0, 0, 0.08, 3.6, 18, wall);
+      box(-halfWidth * 0.99, 0, 0, 0.10, 0.22, 17.9, trim);
+      box(-halfWidth * 0.99, 3.34, 0, 0.10, 0.10, 17.9, trim);
+      buildBathroom(wall, trim, ceiling);
       const floor = ["#cb9c75", "#d9ab80", "#e3b68a", "#d4a57c"];
       const tiles = ["#d8ded5", "#edf0e6"];
       box(0, -0.13, 0, 20, 0.1, 18, edge);
@@ -1275,15 +1362,15 @@
       gl.uniform1i(uniforms.textured, 0);
       bind(sceneBuffer);
       gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 8);
-      const playDog = drawOutdoorMotion();
+      const playDog = drawMovingObjects();
 
       gl.uniform1i(uniforms.textured, 1);
       bind(spriteBuffer);
       for (const sprite of [...sprites, playDog]) {
         if (!sprite.entry.ready) continue;
         const half = sprite.width / 2;
-        const dx = half * (sprite.fixed ? (sprite.reverse ? -1 : 1) : Math.cos(yaw));
-        const dz = sprite.fixed ? 0 : half * Math.sin(yaw);
+        const dx = sprite.side ? 0 : half * (sprite.fixed ? (sprite.reverse ? -1 : 1) : Math.cos(yaw));
+        const dz = sprite.side ? half : sprite.fixed ? 0 : half * Math.sin(yaw);
         const y1 = sprite.y - sprite.height / 2, y2 = sprite.y + sprite.height / 2;
         const data = [];
         quad(data, [[sprite.x - dx, y1, sprite.z - dz], [sprite.x + dx, y1, sprite.z + dz],
