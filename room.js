@@ -96,6 +96,7 @@
     { x: 7.7, z: 4.0, w: 0.92, d: 2.55, top: 0.54 },
   ];
   const obstacles = [...stations, ...tables, ...worktops, ...partitions, ...booths];
+  const outdoorObstacles = [...fenceLine, ...gardenFurniture];
   const tabletopFixtures = [
     { x: prep.x, z: prep.z - 1.2, w: 0.92, d: 0.65, top: 1.085, placeable: false },
     { x: prep.x, z: prep.z + 0.73, w: 0.88, d: 0.65, top: 1.09, placeable: true },
@@ -106,6 +107,30 @@
     { x: 0.72, z: -3.06, w: 3.16, d: 3.25 },
   ];
 
+  const garden = { halfWidth: 11.5, end: 28 };
+  const pen = { x: 4.75, z: 21.0, w: 9.2, d: 10 };
+  const door = { title: "Café door", x: 0, z: halfDepth, width: 3, height: 2.53, open: false, angle: 0 };
+  const gate = { title: "Play pen gate", x: 4.75, z: pen.z - pen.d / 2, width: 2.65, height: 1.05, open: false, angle: 0 };
+  const portals = [door, gate];
+  const fenceLine = [
+    { x: pen.x, z: pen.z + pen.d / 2, w: pen.w, d: 0.13 },
+    { x: pen.x - pen.w / 2, z: pen.z, w: 0.13, d: pen.d },
+    { x: pen.x + pen.w / 2, z: pen.z, w: 0.13, d: pen.d },
+  ];
+  for (const side of [-1, 1]) {
+    const width = (pen.w - gate.width) / 2;
+    fenceLine.push({ x: gate.x + side * (gate.width + width) / 2, z: gate.z, w: width, d: 0.13 });
+  }
+  const gardenFurniture = [
+    { x: -6.6, z: 16.9, w: 5.2, d: 3.2 },
+    { x: -8.9, z: 12.8, w: 1.0, d: 2.35 },
+    { x: -8.7, z: 22.6, w: 1.3, d: 2.2 },
+    { x: 3.05, z: 23.9, w: 2.3, d: 1.25 },
+    { x: 8.05, z: 22.75, w: 0.65, d: 1.92 },
+  ];
+  const fetch = { title: "Dog play pen", action: "Toss ball", x: 5.1, z: 19.6 };
+  const fetchRound = { elapsed: 0, active: false, direction: -1 };
+
   function inside(x, z, item, margin = 0) {
     return Math.abs(x - item.x) < item.w / 2 + margin && Math.abs(z - item.z) < item.d / 2 + margin;
   }
@@ -115,6 +140,7 @@
   }
 
   function areaAt(x, z) {
+    if (z > halfDepth) return inside(x, z, pen) ? "Dog play pen" : "Café garden";
     if (z >= 0.62) return "Seating lounge";
     return x < -3.2 ? "Kitchen" : "Ordering area";
   }
@@ -170,12 +196,58 @@
     return Math.hypot(dx, dz);
   }
 
+  function portalBlocks(portal, x, z) {
+    const dx = x - (portal.x - portal.width / 2);
+    const dz = z - portal.z;
+    const along = dx * Math.cos(portal.angle) + dz * Math.sin(portal.angle);
+    const across = dz * Math.cos(portal.angle) - dx * Math.sin(portal.angle);
+    return along > -0.25 && along < portal.width + 0.19 && Math.abs(across) < 0.27;
+  }
+
   function canMove(x, z) {
-    return Math.abs(x) < halfWidth - 0.34 && Math.abs(z) < halfDepth - 0.34
-      && !obstacles.some((item) => inside(x, z, item, 0.23));
+    const nearFrontWall = Math.abs(z - halfDepth) < 0.29;
+    if (nearFrontWall && Math.abs(x - door.x) > door.width / 2 - 0.25) return false;
+    if (portals.some((portal) => portalBlocks(portal, x, z))) return false;
+    if (z <= halfDepth) {
+      return Math.abs(x) < halfWidth - 0.34 && z > -halfDepth + 0.34
+        && !obstacles.some((item) => inside(x, z, item, 0.23));
+    }
+    return Math.abs(x) < garden.halfWidth - 0.29 && z < garden.end - 0.29
+      && !outdoorObstacles.some((item) => inside(x, z, item, 0.22));
+  }
+
+  function useNearby() {
+    if (portals.includes(nearby)) {
+      if (nearby.open && Math.abs(player.x - nearby.x) < nearby.width / 2 + 0.19
+          && Math.abs(player.z - nearby.z) < 0.65) {
+        location.textContent = "Step clear of the opening to close it.";
+        return;
+      }
+      nearby.open = !nearby.open;
+      location.dataset.ready = "";
+    } else if (nearby === fetch) {
+      if (fetchRound.active) return;
+      fetchRound.active = true;
+      fetchRound.elapsed = 0;
+      fetchRound.direction *= -1;
+      location.dataset.ready = "";
+    } else {
+      openStation();
+    }
   }
 
   function update(delta) {
+    for (const portal of portals) {
+      const goal = portal.open ? Math.PI / 2 : 0;
+      portal.angle += clamp(goal - portal.angle, -5.8 * delta, 5.8 * delta);
+    }
+    if (fetchRound.active) {
+      fetchRound.elapsed += delta;
+      if (fetchRound.elapsed >= 4.4) {
+        fetchRound.active = false;
+        location.dataset.ready = "";
+      }
+    }
     const held = [...roomTouches.values()];
     const down = (...names) => names.some((name) => keys.has(name) || held.includes(name));
     player.yaw += (Number(down("arrowright")) - Number(down("arrowleft"))) * delta * 1.65;
@@ -188,17 +260,24 @@
     if (goes(dx, 0)) player.x += dx;
     if (goes(0, dz)) player.z += dz;
 
-    const next = stations.find((item) => distanceTo(item) < 1.05);
     const area = areaAt(player.x, player.z);
+    const next = portals.find((portal) =>
+      Math.abs(player.x - portal.x) < portal.width / 2 + 0.55 && Math.abs(player.z - portal.z) < 1.45)
+      || stations.find((item) => distanceTo(item) < 1.05)
+      || (area === "Dog play pen" ? fetch : undefined);
     if (next !== nearby || location.dataset.area !== area || !location.dataset.ready) {
       nearby = next;
       const stockCount = Object.values(day.stock).reduce((sum, count) => sum + count, 0);
       location.textContent = nearby?.id === "cafe-cabinet" ? `Display cabinet · ${stockCount} stocked`
+        : nearby === fetch && fetchRound.active ? "Dog play pen · Mochi is fetching!"
         : nearby?.title || area;
       location.dataset.area = area;
       location.dataset.ready = "true";
       useButton.hidden = !nearby;
-      if (nearby) useButton.textContent = nearby.action;
+      useButton.disabled = nearby === fetch && fetchRound.active;
+      if (portals.includes(nearby)) {
+        useButton.textContent = `${nearby.open ? "Close" : "Open"} ${nearby === door ? "café door" : "play pen gate"}`;
+      } else if (nearby) useButton.textContent = nearby.action;
     }
   }
 
@@ -309,7 +388,7 @@
   get("enter-room").addEventListener("click", showRoom);
   get("leave-room").addEventListener("click", leaveRoom);
   get("close-room-station").addEventListener("click", () => stationDialog.close());
-  useButton.addEventListener("click", openStation);
+  useButton.addEventListener("click", useNearby);
 
   function updateRoomName() {
     get("room-title").textContent = `Inside ${preferences.name}`;
@@ -567,7 +646,7 @@
       event.preventDefault();
       keys.add(key);
     } else if (key === "e" && nearby && !event.repeat) {
-      openStation();
+      useNearby();
     } else if (key === "escape") {
       if (chosenProp) chooseProp(null);
       else leaveRoom();
@@ -667,10 +746,11 @@
 
     const sceneBuffer = gl.createBuffer();
     const spriteBuffer = gl.createBuffer();
+    const outdoorMotionBuffer = gl.createBuffer();
     const uniforms = Object.fromEntries(["eye", "rotation", "aspect", "textured"].map((name) => [name, gl.getUniformLocation(program, name)]));
     const attributes = ["position", "colour", "uv"].map((name) => gl.getAttribLocation(program, name));
     gl.enable(gl.DEPTH_TEST);
-    gl.clearColor(0.82, 0.74, 0.65, 1);
+    gl.clearColor(0.72, 0.85, 0.89, 1);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(gl.getUniformLocation(program, "image"), 0);
@@ -859,6 +939,140 @@
       sprites.push({ entry, x, y, z, width: size, height: size, fixed: false });
     }
 
+    function fence(x, z, w, d, boundary = false) {
+      const alongX = w > d;
+      const length = alongX ? w : d;
+      const spacing = Math.ceil(length / 1.55);
+      const height = boundary ? 1.26 : 1.15;
+      for (const y of [0.32, 0.78]) {
+        box(x, y, z, w, 0.13, d, "#d3ac78");
+      }
+      for (let i = 0; i <= spacing; i++) {
+        const offset = (i / spacing - 0.5) * length;
+        box(x + (alongX ? offset : 0), 0, z + (alongX ? 0 : offset), 0.16, height, 0.16, "#9d7651");
+        box(x + (alongX ? offset : 0), height, z + (alongX ? 0 : offset), 0.19, 0.06, 0.19, "#d4b383");
+      }
+    }
+
+    function buildGarden() {
+      const grass = ["#9bbb7e", "#a2c183", "#a8c485"];
+      const path = ["#eee2c1", "#e3d5ae", "#e8dbb9"];
+      box(0, -0.22, 23.2, 70, 0.16, 48, "#9ab784");
+      for (let row = 0; row < 10; row++) {
+        for (let col = 0; col < 12; col++) {
+          box(-10.57 + col * 1.92, -0.065, 9.95 + row * 1.90, 1.925, 0.055, 1.905, grass[(row * 7 + col * 11 + row * col) % 3]);
+        }
+      }
+      for (let i = 0; i < 10; i++) {
+        const progress = i / 9;
+        box(4.75 * progress, -0.008, 9.46 + 0.64 * i, 2.18, 0.025, 0.58, path[i % 3]);
+      }
+      for (let i = 0; i < 9; i++) {
+        box(-0.8 - i * 0.68, -0.008, 12.28 + 0.14 * i, 0.62, 0.025, 1.49, path[(i + 1) % 3]);
+      }
+      box(pen.x, -0.013, pen.z, pen.w - 0.12, 0.021, pen.d - 0.12, "#a7c889");
+      box(pen.x, 0.01, pen.z, 3.2, 0.03, 3.8, "#bbd698");
+
+      for (const line of fenceLine) fence(line.x, line.z, line.w, line.d);
+      fence(0, garden.end, garden.halfWidth * 2, 0.13, true);
+      for (const x of [-garden.halfWidth, garden.halfWidth]) fence(x, 18.53, 0.13, 18.94, true);
+      box(gate.x, 1.61, gate.z, gate.width + 0.23, 0.45, 0.12, "#9d7651");
+      sign("DOG PLAY PEN", gate.x, 1.85, gate.z - 0.08, 2.25, 0.39, "#49392d", "#fff0b8", true);
+      const gatePost = gate.width / 2 + 0.04;
+      for (const side of [-1, 1]) box(gate.x + side * gatePost, 0, gate.z, 0.15, 2.08, 0.15, "#a57f55");
+
+      function tree(x, z, scale, variant) {
+        cylinder(x, 0, z, 0.29 * scale, 2.7 * scale, "#8c6548", 0.17 * scale);
+        cylinder(x, 1.65 * scale, z, 0.89 * scale, 1.72 * scale, variant, 0.40 * scale);
+        cylinder(x - 0.48 * scale, 1.85 * scale, z + 0.25 * scale, 0.65 * scale, 1.1 * scale, variant, 0.28 * scale);
+        cylinder(x + 0.55 * scale, 2.00 * scale, z - 0.3 * scale, 0.65 * scale, 1.1 * scale, "#80a967", 0.31 * scale);
+      }
+      tree(-8.7, 22.6, 1.22, "#739d66");
+      tree(-10.2, 26.2, 1.0, "#86a973");
+      tree(10.45, 25.6, 1.16, "#739c69");
+      for (let n = 0; n < 11; n++) {
+        tree(-17 + n * 3.8, 31 + n % 3 * 2.15, 1 + (n % 4) * 0.22, n % 2 ? "#80a975" : "#719965");
+      }
+
+      const bedX = -6.6, bedZ = 16.9;
+      box(bedX, 0, bedZ, 5.2, 0.24, 3.2, "#b98160");
+      box(bedX, 0.24, bedZ, 4.91, 0.075, 2.91, "#795d46");
+      const flowers = ["#eab182", "#f4d06f", "#db98ba", "#eeeac5"];
+      for (let n = 0; n < 20; n++) {
+        const x = bedX - 2.05 + (n % 7) * 0.66;
+        const z = bedZ - 0.95 + Math.floor(n / 7) * 0.96 + (n % 2) * 0.12;
+        const height = 0.27 + n % 3 * 0.13;
+        box(x, 0.30, z, 0.038, height, 0.038, "#6b965c");
+        cylinder(x, 0.30 + height, z, 0.09, 0.11, flowers[n % flowers.length], 0.14);
+      }
+      const benchX = -8.9, benchZ = 12.8;
+      box(benchX, 0.46, benchZ, 0.67, 0.10, 2.35, "#d7b583");
+      box(benchX - 0.32, 0.56, benchZ, 0.1, 0.51, 2.35, "#b29167");
+      for (const z of [benchZ - 0.88, benchZ + 0.88]) box(benchX, 0, z, 0.61, 0.47, 0.11, "#8e7354");
+
+      // The tunnel remains open at each end.
+      const tunnel = gardenFurniture[3];
+      for (let n = 0; n <= 8; n++) {
+        const angle = n * Math.PI / 8;
+        box(tunnel.x, 0.10 + Math.sin(angle) * 0.68, tunnel.z + Math.cos(angle) * 0.61,
+          2.24, 0.15, 0.19, n % 2 ? "#7fb7ba" : "#65a7ac");
+      }
+      const jump = gardenFurniture[4];
+      for (const z of [jump.z - 0.82, jump.z + 0.82]) {
+        box(jump.x, 0, z, 0.20, 0.72, 0.20, "#aa7e55");
+        box(jump.x, 0.67, z, 0.26, 0.07, 0.26, "#e5b277");
+      }
+      box(jump.x, 0.37, jump.z, 0.13, 0.12, 1.73, "#f3e1a3");
+    }
+
+    function drawOutdoorMotion() {
+      const staticGeometry = vertices;
+      vertices = [];
+      const [, doorTrim] = walls[preferences.theme] || walls.rose;
+      for (const portal of portals) {
+        const start = vertices.length;
+        const width = portal.width;
+        const edge = portal === door ? "#815943" : "#96764d";
+        const panel = portal === door ? doorTrim : "#d4ae76";
+        box(0.10, 0, 0, 0.17, portal.height, 0.14, edge);
+        box(width - 0.13, 0, 0, 0.17, portal.height, 0.14, edge);
+        for (const y of [0.06, portal.height * 0.44, portal.height - 0.15]) {
+          box(width / 2, y, 0, width - 0.20, 0.13, 0.14, panel);
+        }
+        if (portal === door) {
+          box(width / 2, 0.15, 0, width - 0.24, portal.height * 0.43, 0.10, panel);
+          box(width / 2, portal.height * 0.47, 0, 0.11, portal.height * 0.47, 0.11, panel);
+          box(width - 0.38, 0.99, 0, 0.13, 0.12, 0.28, "#e5bd68");
+        } else {
+          for (let i = 1; i < 7; i++) box(i * width / 7, 0.11, 0, 0.085, portal.height - 0.15, 0.085, panel);
+        }
+        const cos = Math.cos(portal.angle);
+        const sin = Math.sin(portal.angle);
+        for (let i = start; i < vertices.length; i += 8) {
+          const x = vertices[i];
+          const z = vertices[i + 2];
+          vertices[i] = portal.x - width / 2 + x * cos - z * sin;
+          vertices[i + 2] = portal.z + x * sin + z * cos;
+        }
+      }
+
+      const t = fetchRound.active ? fetchRound.elapsed : 0;
+      const out = Math.min(t / 1.05, 1);
+      const back = clamp((t - 2.2) / 2.1, 0, 1);
+      const ballTravel = out * (1 - back);
+      const chase = clamp((t - 0.24) / 1.78, 0, 1) * (1 - back);
+      const endX = 1.48 * fetchRound.direction;
+      const ballY = 0.07 + Math.sin(out * Math.PI) * 1.25 + Math.sin(back * Math.PI) * 0.38;
+      cylinder(fetch.x + endX * ballTravel, ballY - 0.067, fetch.z + 3.35 * ballTravel, 0.135, 0.22, "#efae52", 0.09);
+      bind(outdoorMotionBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 8);
+      vertices = staticGeometry;
+      return { entry: texture("shiba_inu", "dog_shiba_inu.png"), x: fetch.x + 1.04 * (1 - chase) + endX * chase,
+        y: 0.56 + (fetchRound.active ? Math.abs(Math.sin(t * 14)) * 0.10 : 0),
+        z: fetch.z + 0.7 + 2.55 * chase, width: 1.14, height: 1.12 };
+    }
+
     function build() {
       vertices = [];
       sprites = [];
@@ -867,11 +1081,21 @@
       const plaster = "#fff4de";
 
       box(0, 3.57, 0, 20, 0.12, 18, ceiling);
-      for (const z of [-halfDepth, halfDepth]) {
-        box(0, 0, z, 20, 3.6, 0.08, wall);
-        box(0, 0, z * 0.99, 19.9, 0.22, 0.10, trim);
-        box(0, 3.34, z * 0.99, 19.9, 0.10, 0.10, trim);
+      box(0, 0, -halfDepth, 20, 3.6, 0.08, wall);
+      box(0, 0, -halfDepth * 0.99, 19.9, 0.22, 0.10, trim);
+      box(0, 3.34, -halfDepth * 0.99, 19.9, 0.10, 0.10, trim);
+      const facadeWidth = halfWidth - door.width / 2;
+      for (const side of [-1, 1]) {
+        const x = side * (halfWidth + door.width / 2) / 2;
+        box(x, 0, halfDepth, facadeWidth, 3.6, 0.12, wall);
+        box(x, 0, halfDepth - 0.09, facadeWidth, 0.22, 0.10, trim);
+        box(x, 0, halfDepth + 0.09, facadeWidth, 0.28, 0.10, trim);
       }
+      box(door.x, door.height, halfDepth, door.width, 3.6 - door.height, 0.12, wall);
+      for (const side of [-1, 1]) box(side * (door.width / 2 + 0.07), 0, halfDepth, 0.18, door.height + 0.16, 0.23, edge);
+      box(door.x, door.height, halfDepth, door.width + 0.32, 0.15, 0.24, edge);
+      box(door.x, -0.04, halfDepth, door.width, 0.045, 0.29, top);
+      buildGarden();
       for (const x of [-halfWidth, halfWidth]) {
         box(x, 0, 0, 0.08, 3.6, 18, wall);
         box(x * 0.99, 0, 0, 0.10, 0.22, 17.9, trim);
@@ -904,7 +1128,8 @@
         box(x + Math.sign(x) * 0.36, 0.54, z, 0.2, 0.61, d, trim);
       }
       sign("KITCHEN", -7.15, 2.86, -8.80, 2.65, 0.42, "#fff4df", trim);
-      sign("SEATING", 0.1, 2.57, 8.87, 2.30, 0.43, "#fff4df", trim, true);
+      sign("GARDEN & PLAY PEN", 0, 2.96, halfDepth - 0.16, 3.35, 0.40, "#fff4df", trim, true);
+      sign(preferences.name, 0, 2.96, halfDepth + 0.16, 3.35, 0.40, "#fff4df", trim);
       sign("ORDER & COLLECT", 1.0, 2.54, -8.69, 3.14, 0.38, "#fff4df", trim);
       for (const x of [-6.6, 0.9, 6.7]) for (const z of [-4.6, 4.72]) {
         box(x, 3.04, z, 0.07, 0.55, 0.07, edge);
@@ -924,10 +1149,7 @@
       for (const x of [-4.9, 5.0, 8.1]) windowAt(x, -8.88);
       box(1, 2.84, -8.82, 3.35, 0.56, 0.24, edge);
       sign(preferences.name, 1, 3.13, -8.683, 3.15, 0.40);
-      box(0, 0, 8.88, 1.9, 2.38, 0.16, edge);
-      box(0, 0, 8.77, 1.66, 2.27, 0.12, trim);
-      box(0, 1.31, 8.69, 1.28, 0.73, 0.05, "#afdce2");
-      box(0.57, 0.94, 8.64, 0.10, 0.10, 0.07, "#e4b461");
+
 
       if (decor.rug !== "none") for (const rug of rugs) {
         box(rug.x, 0, rug.z, rug.w, 0.028, rug.d, trim);
@@ -1053,10 +1275,11 @@
       gl.uniform1i(uniforms.textured, 0);
       bind(sceneBuffer);
       gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 8);
+      const playDog = drawOutdoorMotion();
 
       gl.uniform1i(uniforms.textured, 1);
       bind(spriteBuffer);
-      for (const sprite of sprites) {
+      for (const sprite of [...sprites, playDog]) {
         if (!sprite.entry.ready) continue;
         const half = sprite.width / 2;
         const dx = half * (sprite.fixed ? (sprite.reverse ? -1 : 1) : Math.cos(yaw));

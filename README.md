@@ -18,6 +18,10 @@ Select **Explore café** to walk between the kitchen, ordering area and seating 
 
 Open **Decorate** to show the decorating strip. Drag an item onto a clear spot or select it and tap where it should go. With a keyboard, aim using the arrow keys and Page Up / Page Down, then choose **Place at marker**. Click a placed item or choose it from **Placed items** to pick it up, then place it again or choose **Remove picked-up item**. **Undo last** removes the latest item in the list. Wall colours, bench finishes, rugs, finishing touches and placed items carry through to the service view and save in your browser.
 
+## Garden and dog play pen
+
+Walk to the front door from the seating lounge. Use **E** or the door action to open it. Follow the path through the garden to the fenced dog play pen, open its gate, and choose **Toss ball** to play fetch with Mochi. Both the door and gate work from either side.
+
 ## Rush Mode
 
 Select **Start Rush** for a 60-second timed shift. Correct orders earn points and boost your streak. Serve within five seconds for bonus points, and earn three extra seconds every three correct orders in a row. Every fourth order is an Express order with a bigger speed bonus. On a keyboard, use the ingredient keys shown on the tiles and press **S** to make and serve. The shift ends when the clock runs out or you serve all 18 orders. Your best score saves in the browser, and you can return to your saved Café Day at any time.
