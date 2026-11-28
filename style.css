@@ -193,3 +193,7 @@ body[data-rug="none"] .service-rug { display: none; }
   .decor-strip { width: auto; max-height: none; }
   .decor-palette { grid-template-columns: repeat(3, 1fr); }
 }
+
+.placed-label { display: block; margin: 12px 0 5px; font-size: 12px; font-weight: 700; }
+#room-placed { width: 100%; min-height: 34px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 12px; }
+#room-remove { width: 100%; margin-top: 5px; min-height: 34px; padding: 4px; font-size: 11px; }

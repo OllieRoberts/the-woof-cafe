@@ -12,14 +12,27 @@
   const ghost = get("room-drag-item");
   const propButtons = [...editor.querySelectorAll("[data-prop]")];
   const props = {
-    plant: { name: "Plant", icon: "🪴", size: 1.05, bench: true },
-    flowers: { name: "Flowers", icon: "💐", size: 0.54, bench: true },
-    lamp: { name: "Lamp", icon: "🏮", size: 0.84, bench: true },
-    stool: { name: "Stool", icon: "🪑", size: 0.87, bench: false },
-    jar: { name: "Treat jar", icon: "🫙", size: 0.47, bench: true },
-    bed: { name: "Dog bed", icon: "🧺", size: 0.74, bench: false },
+    plant: { name: "Plant", icon: "🪴", size: 0.62, height: 1.05, bench: true },
+    flowers: { name: "Flowers", icon: "💐", size: 0.42, height: 0.52, bench: true },
+    lamp: { name: "Lamp", icon: "🏮", size: 0.40, height: 0.77, bench: true },
+    stool: { name: "Stool", icon: "🪑", size: 0.52, height: 0.53, bench: false },
+    jar: { name: "Treat jar", icon: "🫙", size: 0.34, height: 0.36, bench: true },
+    bed: { name: "Dog bed", icon: "🧺", size: 0.92, height: 0.27, bench: false },
+    water: { name: "Water bowl", icon: "💧", size: 0.53, height: 0.16, bench: true },
+    books: { name: "Books", icon: "📚", size: 0.49, height: 0.22, bench: true },
+    cushion: { name: "Cushion", icon: "🟨", size: 0.62, height: 0.18, bench: true },
+    toy: { name: "Dog toy", icon: "🦴", size: 0.43, height: 0.15, bench: true },
+    mug: { name: "Mug", icon: "☕", size: 0.34, height: 0.27, bench: true },
+    basket: { name: "Toy basket", icon: "🧺", size: 0.76, height: 0.57, bench: false },
+    clock: { name: "Table clock", icon: "🕰️", size: 0.44, height: 0.42, bench: true },
+    sideTable: { name: "Side table", icon: "🪵", size: 0.75, height: 0.66, bench: false },
   };
-  const itemLimit = 16;
+  const itemLimit = 40;
+  const layoutVersion = 2;
+  const halfWidth = 10;
+  const halfDepth = 9;
+  const eyeHeight = 1.58;
+  const focal = 1.54;
   const location = get("room-location");
   const useButton = get("room-use");
   const roomKey = "the-woof-cafe-room-v1";
@@ -35,6 +48,7 @@
     cream: ["#dcb59a", "#fff1d6", "#ae7b61"],
   };
   const decor = { benches: "oak", rug: "stripe", decorations: "plants", items: [] };
+  let previousLayout;
   try {
     const saved = JSON.parse(localStorage.getItem(roomKey));
     if (saved && Object.hasOwn(walls, saved.walls)) {
@@ -49,27 +63,92 @@
       decor.items = saved.items.filter((item) => item && Object.hasOwn(props, item.kind)
         && [item.x, item.y, item.z].every(Number.isFinite)).slice(0, itemLimit);
     }
-    if (saved?.walls) saveDecor();
+    previousLayout = saved?.layout;
   } catch {
     // The room works with its default décor if browser storage is unavailable.
   }
 
   const stations = [
-    { title: "Prep bench", action: "Cook food", id: "cafe-kitchen", x: -3.38, z: -1.45, w: 1.55, d: 3.95 },
-    { title: "Display cabinet", action: "Open cabinet", id: "cafe-cabinet", x: 3.78, z: -1.44, w: 1.45, d: 3.05 },
-    { title: "Service counter", action: "Check order", id: "cafe-orders", x: 0, z: -4.45, w: 3.5, d: 1 },
+    { title: "Prep bench", action: "Cook food", id: "cafe-kitchen", x: -7.15, z: -4.15, w: 1.60, d: 4.0, top: 1.04, placeable: true },
+    { title: "Display cabinet", action: "Open cabinet", id: "cafe-cabinet", x: 4.55, z: -3.65, w: 1.45, d: 3.05, top: 1.91 },
+    { title: "Service counter", action: "Check order", id: "cafe-orders", x: 1.0, z: -6.0, w: 3.5, d: 1, top: 1.04, placeable: true },
   ];
+  const [prep, cabinet, counter] = stations;
   const tables = [
-    { x: -4.45, z: 3.3, w: 2.2, d: 1.8 },
-    { x: 4.5, z: 3.1, w: 2.05, d: 1.7 },
+    { x: -6.65, z: 4, w: 2.2, d: 1.8 },
+    { x: 5.7, z: 4, w: 2.1, d: 1.75 },
+    { x: -5.15, z: 7.05, w: 1.75, d: 1.45 },
+    { x: 5.4, z: 7.04, w: 1.75, d: 1.45 },
+  ].map((table) => ({ ...table, top: 0.94, placeable: true }));
+  const worktops = [
+    { x: -8.3, z: -7.86, w: 2.65, d: 1.0, top: 1.04, placeable: true },
+    { x: 7.37, z: -7.45, w: 2.85, d: 0.95, top: 1.04, placeable: true },
   ];
-  const obstacles = [...stations, ...tables];
+  const partitions = [
+    { x: -3.2, z: -6.85, w: 0.26, d: 4.21, top: 1.2 },
+    { x: -3.2, z: -0.16, w: 0.26, d: 1.55, top: 1.2 },
+    { x: -8.15, z: 0.62, w: 3.69, d: 0.25, top: 1.2 },
+    { x: 7.53, z: 0.62, w: 4.93, d: 0.25, top: 1.2 },
+    { x: -1.9, z: 0.62, w: 2.35, d: 0.25, top: 1.2 },
+  ];
+  const booths = [
+    { x: -8.9, z: 4.0, w: 0.92, d: 2.55, top: 0.54 },
+    { x: 7.7, z: 4.0, w: 0.92, d: 2.55, top: 0.54 },
+  ];
+  const obstacles = [...stations, ...tables, ...worktops, ...partitions, ...booths];
+  const tabletopFixtures = [
+    { x: prep.x, z: prep.z - 1.2, w: 0.92, d: 0.65, top: 1.085, placeable: false },
+    { x: prep.x, z: prep.z + 0.73, w: 0.88, d: 0.65, top: 1.09, placeable: true },
+  ];
+  const placementSurfaces = [...obstacles, ...tabletopFixtures];
+  const rugs = [
+    { x: 1.64, z: 3.3, w: 3.4, d: 4.6 },
+    { x: 0.72, z: -3.06, w: 3.16, d: 3.25 },
+  ];
+
+  function inside(x, z, item, margin = 0) {
+    return Math.abs(x - item.x) < item.w / 2 + margin && Math.abs(z - item.z) < item.d / 2 + margin;
+  }
+
+  function floorHeight(x, z) {
+    return decor.rug !== "none" && rugs.some((rug) => inside(x, z, rug)) ? 0.029 : 0;
+  }
+
+  function areaAt(x, z) {
+    if (z >= 0.62) return "Seating lounge";
+    return x < -3.2 ? "Kitchen" : "Ordering area";
+  }
+
+  if (previousLayout !== layoutVersion) {
+    const relocations = [
+      { x: -3.38, z: -1.45, w: 1.55, d: 3.95, to: prep },
+      { x: 0, z: -4.45, w: 3.5, d: 1, to: counter },
+      { x: -4.45, z: 3.3, w: 2.2, d: 1.8, to: tables[0] },
+      { x: 4.5, z: 3.1, w: 2.05, d: 1.7, to: tables[1] },
+    ];
+    for (const [index, object] of decor.items.entries()) {
+      const old = object.y > 0.5 && relocations.find((place) => inside(object.x, object.z, place, 0.1));
+      if (old) {
+        object.x += old.to.x - old.x;
+        object.z += old.to.z - old.z;
+        object.y = old.to.top;
+      } else {
+        if (obstacles.some((obstacle) => inside(object.x, object.z, obstacle, 0.24))) {
+          object.x = -2.30 + (index % 4) * 0.67;
+          object.z = 1.45 + Math.floor(index / 4) * 0.82;
+        }
+        object.y = floorHeight(object.x, object.z);
+      }
+    }
+    saveDecor();
+  }
+
   const stationHomes = new Map(stations.map(({ id }) => {
     const marker = document.createComment("Station home");
     get(id).before(marker);
     return [id, marker];
   }));
-  const player = { x: 0, z: 3.55, yaw: -0.11, pitch: -0.06 };
+  const player = { x: 0.78, z: 5.85, yaw: -0.13, pitch: -0.12 };
   const keys = new Set();
   const movement = ["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright", "pageup", "pagedown"];
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
@@ -80,6 +159,7 @@
   let drag;
   let paletteDrag;
   let chosenProp;
+  let movingIndex = -1;
   let audio;
   let bellTimer;
   const roomTouches = new Map();
@@ -91,9 +171,8 @@
   }
 
   function canMove(x, z) {
-    return Math.abs(x) < 5.66 && Math.abs(z) < 5.66 && obstacles.every((item) =>
-      Math.abs(x - item.x) > item.w / 2 + 0.23 || Math.abs(z - item.z) > item.d / 2 + 0.23
-    );
+    return Math.abs(x) < halfWidth - 0.34 && Math.abs(z) < halfDepth - 0.34
+      && !obstacles.some((item) => inside(x, z, item, 0.23));
   }
 
   function update(delta) {
@@ -103,18 +182,20 @@
     player.pitch = clamp(player.pitch + (Number(down("pageup")) - Number(down("pagedown"))) * delta * 1.3, -0.72, 0.65);
     const front = Number(down("w", "arrowup")) - Number(down("s", "arrowdown"));
     const side = Number(down("d")) - Number(down("a"));
-    const step = 3 * delta / (Math.hypot(front, side) || 1);
+    const step = 3.8 * delta / (Math.hypot(front, side) || 1);
     const dx = step * (Math.sin(player.yaw) * front + Math.cos(player.yaw) * side);
     const dz = step * (-Math.cos(player.yaw) * front + Math.sin(player.yaw) * side);
     if (goes(dx, 0)) player.x += dx;
     if (goes(0, dz)) player.z += dz;
 
     const next = stations.find((item) => distanceTo(item) < 1.05);
-    if (next !== nearby || !location.dataset.ready) {
+    const area = areaAt(player.x, player.z);
+    if (next !== nearby || location.dataset.area !== area || !location.dataset.ready) {
       nearby = next;
       const stockCount = Object.values(day.stock).reduce((sum, count) => sum + count, 0);
       location.textContent = nearby?.id === "cafe-cabinet" ? `Display cabinet · ${stockCount} stocked`
-        : nearby?.title || "Inside the café";
+        : nearby?.title || area;
+      location.dataset.area = area;
       location.dataset.ready = "true";
       useButton.hidden = !nearby;
       if (nearby) useButton.textContent = nearby.action;
@@ -235,7 +316,7 @@
   }
 
   function saveDecor() {
-    try { localStorage.setItem(roomKey, JSON.stringify(decor)); } catch { /* Keep this session's choices. */ }
+    try { localStorage.setItem(roomKey, JSON.stringify({ ...decor, layout: layoutVersion })); } catch { /* Keep this session's choices. */ }
   }
 
   function syncDecorUi() {
@@ -247,12 +328,18 @@
     const miniature = decor.items.map(({ kind, x, y, z }) => {
       const piece = document.createElement("span");
       piece.textContent = props[kind].icon;
-      piece.style.left = `${50 + x * 7.4}%`;
-      piece.style.bottom = `${25 + (5.6 - z) * 4 + y * 28}px`;
+      piece.style.left = `${50 + x * 4.6}%`;
+      piece.style.bottom = `${23 + (halfDepth - z) * 3.4 + y * 28}px`;
       return piece;
     });
     get("service-props").replaceChildren(...miniature);
-    get("room-undo").disabled = !decor.items.length;
+    get("room-undo").disabled = !decor.items.length || movingIndex >= 0;
+    const placed = get("room-placed");
+    placed.replaceChildren(new Option("Choose an item to pick up", ""), ...decor.items.map((item, index) =>
+      new Option(`${index + 1}. ${props[item.kind].name} · ${areaAt(item.x, item.z)}`, index)));
+    placed.value = movingIndex < 0 ? "" : String(movingIndex);
+    placed.disabled = !decor.items.length;
+    get("room-remove").disabled = movingIndex < 0;
   }
 
   function updateDecor() {
@@ -289,50 +376,93 @@
     updateDecor();
   });
 
-  function chooseProp(kind) {
+  function chooseProp(kind, index = -1) {
+    const wasMoving = movingIndex >= 0;
     chosenProp = kind;
+    movingIndex = index;
     room.toggleAttribute("data-placing", Boolean(kind));
-    for (const button of propButtons) button.setAttribute("aria-pressed", button.dataset.prop === kind);
+    for (const button of propButtons) button.setAttribute("aria-pressed", button.dataset.prop === kind && index < 0);
     get("room-place").disabled = !kind;
     decorStatus.textContent = kind
-      ? `Place a ${props[kind].name.toLowerCase()} on a clear spot.`
-      : "Drag an item onto the room, or select one and tap a spot.";
+      ? index >= 0 ? `${props[kind].name} picked up. Place it somewhere new, or remove it.`
+        : `Place a ${props[kind].name.toLowerCase()} on a clear spot.`
+      : "Drag in a decoration or click a placed item to pick it up.";
+    if (wasMoving || index >= 0) {
+      syncDecorUi();
+      renderer?.build();
+    }
+  }
+
+  function roomRay(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    const side = ((clientX - rect.left) * 2 / rect.width - 1) * rect.width / rect.height / focal;
+    const up = (1 - (clientY - rect.top) * 2 / rect.height) / focal;
+    const forward = Math.cos(player.pitch) - up * Math.sin(player.pitch);
+    return {
+      x: side * Math.cos(player.yaw) + forward * Math.sin(player.yaw),
+      y: Math.sin(player.pitch) + up * Math.cos(player.pitch),
+      z: side * Math.sin(player.yaw) - forward * Math.cos(player.yaw),
+    };
+  }
+
+  function rayBox(ray, x, z, width, depth, bottom, top) {
+    let entry = 0;
+    let exit = Infinity;
+    const axes = [
+      [player.x, ray.x, x - width / 2, x + width / 2],
+      [eyeHeight, ray.y, bottom, top],
+      [player.z, ray.z, z - depth / 2, z + depth / 2],
+    ];
+    for (const [origin, direction, low, high] of axes) {
+      if (Math.abs(direction) < 0.00001) {
+        if (origin < low || origin > high) return Infinity;
+      } else {
+        const a = (low - origin) / direction;
+        const b = (high - origin) / direction;
+        entry = Math.max(entry, Math.min(a, b));
+        exit = Math.min(exit, Math.max(a, b));
+      }
+    }
+    return entry <= exit ? entry : Infinity;
   }
 
   function findPlacement(kind, clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
-    const side = ((clientX - rect.left) * 2 / rect.width - 1) * rect.width / rect.height / 1.54;
-    const up = (1 - (clientY - rect.top) * 2 / rect.height) / 1.54;
-    const forward = Math.cos(player.pitch) - up * Math.sin(player.pitch);
-    const rayY = Math.sin(player.pitch) + up * Math.cos(player.pitch);
-    if (rayY >= -0.005) return null;
-    const rayX = side * Math.cos(player.yaw) + forward * Math.sin(player.yaw);
-    const rayZ = side * Math.sin(player.yaw) - forward * Math.cos(player.yaw);
+    const ray = roomRay(clientX, clientY);
+    if (!ray || ray.y >= -0.005) return null;
+    const { size, bench } = props[kind];
+    const margin = size * 0.47;
     function at(y) {
-      const distance = (y - 1.58) / rayY;
-      return { kind, x: player.x + rayX * distance, y, z: player.z + rayZ * distance };
+      const distance = (y - eyeHeight) / ray.y;
+      return { kind, x: player.x + ray.x * distance, y, z: player.z + ray.z * distance, distance };
     }
-    const inside = (point, item, margin = 0) => Math.abs(point.x - item.x) < item.w / 2 + margin
-      && Math.abs(point.z - item.z) < item.d / 2 + margin;
     let target = at(0);
-    for (const obstacle of obstacles) {
-      const tabletop = at(tables.includes(obstacle) ? 0.95 : 1.045);
-      if (!inside(tabletop, obstacle)) continue;
-      if (!props[kind].bench || obstacle.id === "cafe-cabinet" || !inside(tabletop, obstacle, -0.11)) return null;
-      if (tabletop.y > target.y) target = tabletop;
+    const height = floorHeight(target.x, target.z);
+    if (height) {
+      const onRug = at(height);
+      if (floorHeight(onRug.x, onRug.z)) target = onRug;
     }
-    if (Math.abs(target.x) > 5.51 || Math.abs(target.z) > 5.51
-        || Math.hypot(target.x - player.x, target.z - player.z) < 0.46
-        || (!target.y && obstacles.some((item) => inside(target, item, 0.19)))
-        || decor.items.some((item) => Math.abs(item.y - target.y) < 0.12
-          && Math.hypot(item.x - target.x, item.z - target.z) < (props[item.kind].size + props[kind].size) / 3)) return null;
-    return target;
+    let support = null;
+    for (const obstacle of placementSurfaces) {
+      const tabletop = at(obstacle.top);
+      if (tabletop.distance < 0 || tabletop.distance >= target.distance || !inside(tabletop.x, tabletop.z, obstacle)) continue;
+      target = tabletop;
+      support = obstacle;
+    }
+    if (support && (!bench || !support.placeable || !inside(target.x, target.z, support, -margin))) return null;
+    if (Math.abs(target.x) > halfWidth - margin || Math.abs(target.z) > halfDepth - margin
+        || Math.hypot(target.x - player.x, target.z - player.z) < Math.max(0.46, margin)
+        || (!support && obstacles.some((item) => inside(target.x, target.z, item, margin)))
+        || obstacles.some((item) => item !== support
+          && rayBox(ray, item.x, item.z, item.w, item.d, 0, item.top) < target.distance - 0.03)
+        || decor.items.some((item, index) => index !== movingIndex && Math.abs(item.y - target.y) < 0.12
+          && Math.hypot(item.x - target.x, item.z - target.z) < (props[item.kind].size + size) * 0.49)) return null;
+    return { kind, x: target.x, y: target.y, z: target.z };
   }
 
   function placeProp(kind, x, y) {
-    if (!renderer || decor.items.length >= itemLimit) {
-      decorStatus.textContent = renderer ? "The room is full. Undo a placement to make space." : "Open the 3D room to place an item.";
+    if (!renderer || (movingIndex < 0 && decor.items.length >= itemLimit)) {
+      decorStatus.textContent = renderer ? "The room is full. Remove an item to make space." : "Open the 3D room to place an item.";
       return;
     }
     const spot = findPlacement(kind, x, y);
@@ -340,12 +470,44 @@
       decorStatus.textContent = "Try a clear spot on the floor or a bench.";
       return;
     }
-    decor.items.push(spot);
+    if (movingIndex >= 0) decor.items[movingIndex] = spot;
+    else decor.items.push(spot);
     chooseProp(null);
     updateDecor();
     decorStatus.textContent = `${props[kind].name} placed.`;
   }
 
+  function pickProp(x, y) {
+    const ray = roomRay(x, y);
+    if (!ray) return;
+    let nearest = Math.min(Infinity, ...placementSurfaces.map((item) =>
+      rayBox(ray, item.x, item.z, item.w, item.d, 0, item.top)));
+    let index = -1;
+    decor.items.forEach((item, i) => {
+      const { size, height } = props[item.kind];
+      const bottom = item.y < 0.1 ? floorHeight(item.x, item.z) : item.y;
+      const distance = rayBox(ray, item.x, item.z, size, size, bottom, bottom + height);
+      if (distance < nearest) {
+        nearest = distance;
+        index = i;
+      }
+    });
+    if (index >= 0) chooseProp(decor.items[index].kind, index);
+  }
+
+  get("room-placed").addEventListener("change", (event) => {
+    const index = event.target.value;
+    if (index === "") chooseProp(null);
+    else chooseProp(decor.items[index].kind, Number(index));
+  });
+  get("room-remove").addEventListener("click", () => {
+    if (movingIndex < 0) return;
+    const [removed] = decor.items.splice(movingIndex, 1);
+    chooseProp(null);
+    updateDecor();
+    decorStatus.textContent = `${props[removed.kind].name} removed.`;
+    get("room-placed").focus();
+  });
   get("room-place").addEventListener("click", () => {
     if (!chosenProp) return;
     const rect = canvas.getBoundingClientRect();
@@ -422,16 +584,16 @@
   canvas.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
     drag.travel += Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
-    if (chosenProp && drag.travel < 8) return;
+    if (!editor.hidden && drag.travel < 8) return;
     player.yaw += (event.clientX - drag.x) * 0.0055;
     player.pitch = clamp(player.pitch - (event.clientY - drag.y) * 0.005, -0.72, 0.65);
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
   canvas.addEventListener("pointerup", (event) => {
-    if (drag?.id === event.pointerId && chosenProp && drag.travel < 8) {
-      placeProp(chosenProp, event.clientX, event.clientY);
-    }
+    if (drag?.id !== event.pointerId || editor.hidden || drag.travel >= 8) return;
+    if (chosenProp) placeProp(chosenProp, event.clientX, event.clientY);
+    else pickProp(event.clientX, event.clientY);
   });
   canvas.addEventListener("lostpointercapture", (event) => {
     if (drag?.id === event.pointerId) drag = null;
@@ -470,8 +632,8 @@
           float forward = p.x * rotation.y - p.z * rotation.x;
           float depth = forward * rotation.z + p.y * rotation.w;
           float y = p.y * rotation.z - forward * rotation.w;
-          gl_Position = vec4(1.54 * (p.x * rotation.x + p.z * rotation.y) / aspect, 1.54 * y,
-            depth * 1.00334 - 0.10017, depth);
+          gl_Position = vec4(${focal.toFixed(2)} * (p.x * rotation.x + p.z * rotation.y) / aspect, ${focal.toFixed(2)} * y,
+            depth * 1.002 - 0.1001, depth);
           tint = colour;
           texCoord = uv;
         }`,
@@ -549,6 +711,104 @@
       for (const [points, shade] of faces) quad(vertices, points, rgb(colour, shade));
     }
 
+    function cylinder(x, y, z, radius, height, colour, topRadius = radius) {
+      for (let n = 0; n < 12; n++) {
+        const a = n * Math.PI / 6;
+        const b = (n + 1) * Math.PI / 6;
+        const v = (angle, r, level) => [x + Math.cos(angle) * r, level, z + Math.sin(angle) * r];
+        const lowerA = v(a, radius, y), lowerB = v(b, radius, y);
+        const upperA = v(a, topRadius, y + height), upperB = v(b, topRadius, y + height);
+        quad(vertices, [lowerA, lowerB, upperB, upperA], rgb(colour, 0.84 + Math.cos(a - 1) * 0.12));
+        quad(vertices, [upperA, upperB, [x, y + height, z], upperA], rgb(colour));
+      }
+    }
+
+    function buildProp({ kind, x, y: savedHeight, z }, [base, top, edge], trim, plaster) {
+      const y = savedHeight < 0.1 ? floorHeight(x, z) : savedHeight;
+      const cube = (dx, dy, dz, w, h, d, color) => box(x + dx, y + dy, z + dz, w, h, d, color);
+      const round = (dx, dy, dz, r, h, color, cap) => cylinder(x + dx, y + dy, z + dz, r, h, color, cap);
+      switch (kind) {
+        case "plant":
+          round(0, 0, 0, 0.17, 0.28, "#b36f52", 0.23);
+          round(0, 0.27, 0, 0.23, 0.06, "#df9875");
+          cube(0, 0.29, 0, 0.07, 0.57, 0.07, "#658451");
+          cube(0, 0.70, 0, 0.37, 0.35, 0.26, "#56825b");
+          cube(-0.19, 0.55, 0, 0.28, 0.24, 0.23, "#76a366");
+          cube(0.18, 0.45, 0.09, 0.24, 0.23, 0.23, "#91b875");
+          break;
+        case "flowers":
+          round(0, 0, 0, 0.125, 0.22, "#91bfc3", 0.10);
+          for (const [i, color] of ["#e88b9d", "#fff1a5", "#ca9eda"].entries()) {
+            const dx = (i - 1) * 0.12;
+            cube(dx * 0.70, 0.20, 0, 0.025, 0.22, 0.029, "#6f975b");
+            round(dx, 0.37 + i % 2 * 0.06, 0, 0.073, 0.075, color);
+          }
+          break;
+        case "lamp":
+          round(0, 0, 0, 0.16, 0.06, edge);
+          round(0, 0.05, 0, 0.034, 0.52, top);
+          round(0, 0.48, 0, 0.188, 0.24, "#f5d785", 0.108);
+          round(0, 0.72, 0, 0.04, 0.04, edge);
+          break;
+        case "stool":
+        case "sideTable": {
+          const width = props[kind].size;
+          const height = props[kind].height;
+          cube(0, height - 0.10, 0, width, 0.10, width, top);
+          for (const dx of [-width / 3, width / 3]) for (const dz of [-width / 3, width / 3]) {
+            cube(dx, 0, dz, 0.08, height - 0.1, 0.08, base);
+          }
+          break;
+        }
+        case "bed":
+          cube(0, 0, 0, 0.89, 0.12, 0.65, trim);
+          cube(0, 0.12, 0, 0.70, 0.055, 0.48, plaster);
+          cube(0, 0.12, -0.28, 0.89, 0.15, 0.09, trim);
+          for (const dx of [-0.4, 0.4]) cube(dx, 0.12, 0, 0.09, 0.15, 0.62, trim);
+          break;
+        case "jar":
+          round(0, 0, 0, 0.145, 0.28, "#d6ac75", 0.152);
+          round(0, 0.275, 0, 0.167, 0.07, "#77998d");
+          cube(0, 0.12, 0.14, 0.16, 0.077, 0.025, plaster);
+          break;
+        case "water":
+          round(0, 0, 0, 0.22, 0.13, "#679cae", 0.27);
+          round(0, 0.128, 0, 0.212, 0.005, "#b5e9ec");
+          break;
+        case "books":
+          cube(0, 0, 0, 0.46, 0.09, 0.34, "#a3738e");
+          cube(0.01, 0.09, 0, 0.42, 0.053, 0.32, plaster);
+          cube(-0.025, 0.14, 0.02, 0.43, 0.065, 0.31, "#709a87");
+          break;
+        case "cushion":
+          cube(0, 0, 0, 0.61, 0.08, 0.51, "#b77f58");
+          cube(0, 0.08, 0, 0.57, 0.09, 0.47, "#e5b775");
+          break;
+        case "toy":
+          cube(0, 0.025, 0, 0.38, 0.09, 0.07, "#e18987");
+          for (const dx of [-0.16, 0.16]) for (const dz of [-0.048, 0.048]) round(dx, 0, dz, 0.062, 0.127, "#f1ad9c");
+          break;
+        case "mug":
+          round(-0.038, 0, 0, 0.105, 0.23, "#c08196");
+          cube(0.083, 0.062, 0, 0.086, 0.13, 0.05, "#c08196");
+          round(-0.038, 0.23, 0, 0.08, 0.005, "#6b4335");
+          break;
+        case "basket":
+          round(0, 0, 0, 0.27, 0.35, "#ba9166", 0.37);
+          round(0, 0.31, 0, 0.37, 0.07, "#e1b784");
+          round(-0.15, 0.37, 0.01, 0.12, 0.16, "#d5828b");
+          round(0.12, 0.37, 0.03, 0.12, 0.12, "#8dad72");
+          break;
+        case "clock":
+          cube(0, 0, 0, 0.41, 0.075, 0.29, edge);
+          cube(0, 0.075, 0, 0.35, 0.32, 0.17, top);
+          cube(0, 0.11, 0.09, 0.23, 0.23, 0.02, plaster);
+          cube(0, 0.22, 0.105, 0.019, 0.078, 0.025, edge);
+          cube(0.023, 0.21, 0.105, 0.065, 0.018, 0.025, edge);
+          break;
+      }
+    }
+
     function texture(key, source) {
       if (textures.has(key)) return textures.get(key);
       const entry = { object: gl.createTexture(), ready: false };
@@ -589,9 +849,9 @@
       return image;
     }
 
-    function sign(label, x, y, z, width, height, colour = "#503830", background = "#fff1d9") {
+    function sign(label, x, y, z, width, height, colour = "#503830", background = "#fff1d9", reverse = false) {
       const entry = texture(`sign:${label}:${colour}:${background}`, () => textImage(label, colour, background, false));
-      sprites.push({ entry, x, y, z, width, height, fixed: true });
+      sprites.push({ entry, x, y, z, width, height, fixed: true, reverse });
     }
 
     function item(icon, x, y, z, size) {
@@ -606,108 +866,141 @@
       const [base, top, edge] = finishes[decor.benches];
       const plaster = "#fff4de";
 
-      box(0, 3.27, 0, 12, 0.12, 12, ceiling);
-      box(0, 0, -6, 12, 3.3, 0.08, wall);
-      box(0, 0, 6, 12, 3.3, 0.08, wall);
-      box(-6, 0, 0, 0.08, 3.3, 12, wall);
-      box(6, 0, 0, 0.08, 3.3, 12, wall);
-      for (const z of [-5.93, 5.93]) {
-        box(0, 0, z, 11.9, 0.22, 0.10, trim);
-        box(0, 3.08, z, 11.9, 0.10, 0.10, trim);
+      box(0, 3.57, 0, 20, 0.12, 18, ceiling);
+      for (const z of [-halfDepth, halfDepth]) {
+        box(0, 0, z, 20, 3.6, 0.08, wall);
+        box(0, 0, z * 0.99, 19.9, 0.22, 0.10, trim);
+        box(0, 3.34, z * 0.99, 19.9, 0.10, 0.10, trim);
       }
-      for (const x of [-5.93, 5.93]) {
-        box(x, 0, 0, 0.10, 0.22, 11.9, trim);
-        box(x, 3.08, 0, 0.10, 0.10, 11.9, trim);
+      for (const x of [-halfWidth, halfWidth]) {
+        box(x, 0, 0, 0.08, 3.6, 18, wall);
+        box(x * 0.99, 0, 0, 0.10, 0.22, 17.9, trim);
+        box(x * 0.99, 3.34, 0, 0.10, 0.10, 17.9, trim);
       }
       const floor = ["#cb9c75", "#d9ab80", "#e3b68a", "#d4a57c"];
-      box(0, -0.13, 0, 12, 0.1, 12, edge);
-      for (let row = 0; row < 20; row++) {
-        for (let col = 0; col < 4; col++) {
-          box(-4.5 + 3 * col, -0.045, -5.7 + 0.6 * row, 2.99, 0.035, 0.59, floor[(row * 3 + col + (row % 3)) % 4]);
+      const tiles = ["#d8ded5", "#edf0e6"];
+      box(0, -0.13, 0, 20, 0.1, 18, edge);
+      for (let row = 0; row < 30; row++) {
+        const z = -8.7 + 0.6 * row;
+        for (let col = 0; col < 6; col++) {
+          const x = -halfWidth + (col + 0.5) * 20 / 6;
+          if (col < 2 && z < 0.62) {
+            for (let tile = 0; tile < 5; tile++) {
+              box(x + (tile - 2) * 2 / 3, -0.035, z, 0.659, 0.035, 0.591, tiles[(row + tile + col) % 2]);
+            }
+          } else {
+            box(x, -0.035, z, 3.325, 0.035, 0.591, floor[(row * 3 + col + row % 3) % 4]);
+          }
         }
       }
 
-      for (const x of [-4.2, 4.2]) {
-        box(x, 1.23, -5.88, 2.32, 1.58, 0.13, plaster);
-        box(x, 1.34, -5.794, 2.1, 1.34, 0.035, "#afdce2");
-        box(x, 1.34, -5.766, 2.1, 0.36, 0.024, "#90b898");
-        box(x + 0.56, 2.26, -5.766, 0.30, 0.29, 0.025, "#ffe39a");
-        box(x, 1.30, -5.727, 0.085, 1.43, 0.04, plaster);
-        box(x, 1.97, -5.727, 2.11, 0.07, 0.04, plaster);
-        box(x, 1.20, -5.74, 2.42, 0.12, 0.4, top);
+      for (const { x, z, w, d, top: cap } of partitions) {
+        box(x, 0, z, w, cap - 0.07, d, trim);
+        box(x, cap - 0.07, z, w + 0.04, 0.07, d + 0.04, top);
       }
-      box(0, 2.28, -5.82, 3.35, 0.60, 0.24, edge);
-      sign(preferences.name, 0, 2.58, -5.683, 3.15, 0.43);
-      box(0, 0, 5.88, 1.9, 2.65, 0.16, edge);
-      box(0, 0, 5.77, 1.66, 2.49, 0.12, trim);
-      box(0, 1.43, 5.69, 1.28, 0.8, 0.05, "#afdce2");
-      box(0.57, 1.02, 5.64, 0.10, 0.10, 0.07, "#e4b461");
+      for (const { x, z, w, d } of booths) {
+        box(x, 0, z, w, 0.44, d, base);
+        box(x, 0.44, z, w, 0.10, d, trim);
+        box(x + Math.sign(x) * 0.36, 0.54, z, 0.2, 0.61, d, trim);
+      }
+      sign("KITCHEN", -7.15, 2.86, -8.80, 2.65, 0.42, "#fff4df", trim);
+      sign("SEATING", 0.1, 2.57, 8.87, 2.30, 0.43, "#fff4df", trim, true);
+      sign("ORDER & COLLECT", 1.0, 2.54, -8.69, 3.14, 0.38, "#fff4df", trim);
+      for (const x of [-6.6, 0.9, 6.7]) for (const z of [-4.6, 4.72]) {
+        box(x, 3.04, z, 0.07, 0.55, 0.07, edge);
+        box(x, 2.95, z, 0.50, 0.12, 0.50, trim);
+        box(x, 2.91, z, 0.41, 0.05, 0.41, "#ffeab4");
+      }
 
-      if (decor.rug !== "none") {
-        box(0, 0, 1.92, 2.8, 0.018, 3.35, trim);
+      function windowAt(x, z) {
+        box(x, 1.23, z, 2.32, 1.58, 0.13, plaster);
+        box(x, 1.34, z + 0.086, 2.1, 1.34, 0.035, "#afdce2");
+        box(x, 1.34, z + 0.112, 2.1, 0.36, 0.024, "#90b898");
+        box(x + 0.56, 2.26, z + 0.112, 0.30, 0.29, 0.025, "#ffe39a");
+        box(x, 1.30, z + 0.153, 0.085, 1.43, 0.04, plaster);
+        box(x, 1.97, z + 0.153, 2.11, 0.07, 0.04, plaster);
+        box(x, 1.20, z + 0.14, 2.42, 0.12, 0.4, top);
+      }
+      for (const x of [-4.9, 5.0, 8.1]) windowAt(x, -8.88);
+      box(1, 2.84, -8.82, 3.35, 0.56, 0.24, edge);
+      sign(preferences.name, 1, 3.13, -8.683, 3.15, 0.40);
+      box(0, 0, 8.88, 1.9, 2.38, 0.16, edge);
+      box(0, 0, 8.77, 1.66, 2.27, 0.12, trim);
+      box(0, 1.31, 8.69, 1.28, 0.73, 0.05, "#afdce2");
+      box(0.57, 0.94, 8.64, 0.10, 0.10, 0.07, "#e4b461");
+
+      if (decor.rug !== "none") for (const rug of rugs) {
+        box(rug.x, 0, rug.z, rug.w, 0.028, rug.d, trim);
         for (let row = 0; row < 6; row++) {
+          const z = rug.z + (row - 2.5) * rug.d / 6;
           if (decor.rug === "stripe") {
-            box(0, 0.02, 0.58 + row * 0.53, 2.61, 0.008, 0.19, plaster);
+            box(rug.x, 0.027, z, rug.w - 0.18, 0.002, 0.19, plaster);
           } else {
             for (let col = 0; col < 5; col++) {
-              if ((row + col) % 2 === 0) box(-1.08 + col * 0.54, 0.02, 0.58 + row * 0.53, 0.50, 0.008, 0.49, plaster);
+              if ((row + col) % 2 === 0) box(rug.x + (col - 2) * rug.w / 5, 0.027, z, rug.w / 5 - .035, .002, rug.d / 6 - .04, plaster);
             }
           }
         }
       }
 
-      for (const { x, z, w, d } of stations) {
-        box(x, 0, z, w - 0.16, 0.91, d - 0.14, base);
+      for (const { x, z, w, d } of [...stations, ...worktops]) {
+        box(x, 0, z, w - 0.16, 0.93, d - 0.14, base);
         box(x, 0.92, z, w + 0.04, 0.12, d + 0.04, top);
       }
-      box(-2.65, 0.15, -1.45, 0.07, 0.62, 3.69, edge);
-      for (const z of [-2.69, -1.45, -0.21]) {
-        box(-2.59, 0.21, z, 0.11, 0.49, 1.10, base);
-        box(-2.51, 0.56, z, 0.06, 0.07, 0.33, "#e8ceac");
+      function fittedBox(station, originX, originZ) {
+        return (x, y, z, ...shape) => box(x + station.x - originX, y, z + station.z - originZ, ...shape);
       }
-      box(-3.38, 1.04, -2.65, 0.92, 0.045, 0.65, "#aebbb8");
-      box(-3.69, 1.08, -2.8, 0.07, 0.31, 0.07, "#758986");
-      box(-3.58, 1.35, -2.80, 0.25, 0.06, 0.07, "#758986");
-      box(-3.39, 1.04, -0.72, 0.88, 0.05, 0.65, "#ffdea3");
-      item("🥕", -3.28, 1.25, -0.72, 0.46);
-      item("🍎", -3.58, 1.24, -1.39, 0.39);
-      item("🥣", -3.32, 1.27, 0.19, 0.49);
-      box(-4.85, 1.95, -2.25, 0.72, 0.08, 3.0, base);
+      const prepBox = fittedBox(prep, -3.38, -1.45);
+      const counterBox = fittedBox(counter, 0, -4.45);
+      const cabinetBox = fittedBox(cabinet, 3.78, -1.44);
+      prepBox(-2.65, 0.15, -1.45, 0.07, 0.62, 3.69, edge);
+      for (const z of [-2.69, -1.45, -0.21]) {
+        prepBox(-2.59, 0.21, z, 0.11, 0.49, 1.10, base);
+        prepBox(-2.51, 0.56, z, 0.06, 0.07, 0.33, "#e8ceac");
+      }
+      prepBox(-3.38, 1.04, -2.65, 0.92, 0.045, 0.65, "#aebbb8");
+      prepBox(-3.69, 1.08, -2.8, 0.07, 0.31, 0.07, "#758986");
+      prepBox(-3.58, 1.35, -2.80, 0.25, 0.06, 0.07, "#758986");
+      prepBox(-3.39, 1.04, -0.72, 0.88, 0.05, 0.65, "#ffdea3");
+      item("🥕", prep.x + 0.10, 1.25, prep.z + 0.73, 0.46);
+      item("🍎", prep.x - 0.20, 1.24, prep.z + 0.06, 0.39);
+      item("🥣", prep.x + 0.06, 1.27, prep.z + 1.64, 0.49);
+      prepBox(-4.85, 1.95, -2.25, 0.72, 0.08, 3.0, base);
       for (let i = 0; i < 5; i++) {
         const z = -3.3 + i * 0.55;
-        box(-4.82, 2.05, z, 0.27, 0.32, 0.28, ["#e7b05e", "#efc1a4", "#d5d8b0", "#e9dbb0", "#bcbbdb"][i]);
-        box(-4.82, 2.36, z, 0.29, 0.065, 0.30, edge);
+        prepBox(-4.82, 2.05, z, 0.27, 0.32, 0.28, ["#e7b05e", "#efc1a4", "#d5d8b0", "#e9dbb0", "#bcbbdb"][i]);
+        prepBox(-4.82, 2.36, z, 0.29, 0.065, 0.30, edge);
       }
 
-      box(0, 0.36, -3.93, 2.68, 0.36, 0.06, trim);
-      sign("ORDER HERE", 0, 0.54, -3.889, 1.7, 0.27, "#fff4df", trim);
+      counterBox(0, 0.36, -3.93, 2.68, 0.36, 0.06, trim);
+      sign("ORDER HERE", counter.x, 0.54, counter.z + 0.561, 1.7, 0.27, "#fff4df", trim);
       const dog = currentOrder().dog;
       const portrait = texture(dog, `dog_${dog}.png`);
-      sprites.push({ entry: portrait, x: 0, y: 1.44, z: -4.97, width: 1.11, height: 1.13, fixed: false });
-      item("🔔", 1.18, 1.23, -4.31, 0.33);
+      sprites.push({ entry: portrait, x: counter.x, y: 1.44, z: counter.z - 0.52, width: 1.11, height: 1.13, fixed: false });
+      item("🔔", counter.x + 1.18, 1.23, counter.z + 0.14, 0.33);
 
       for (const x of [3.1, 4.46]) for (const z of [-2.89, 0.01]) {
-        box(x, 1.04, z, 0.065, 0.82, 0.065, edge);
+        cabinetBox(x, 1.04, z, 0.065, 0.82, 0.065, edge);
       }
-      box(3.78, 1.81, -1.44, 1.40, 0.095, 2.97, edge);
-      box(4.46, 1.04, -1.44, 0.065, 0.77, 2.93, "#bbd6ce");
-      box(3.78, 1.40, -1.44, 1.34, 0.057, 2.93, "#d3e6db");
+      cabinetBox(3.78, 1.81, -1.44, 1.40, 0.095, 2.97, edge);
+      cabinetBox(4.46, 1.04, -1.44, 0.065, 0.77, 2.93, "#bbd6ce");
+      cabinetBox(3.78, 1.40, -1.44, 1.34, 0.057, 2.93, "#d3e6db");
       for (let i = 0; i < 6; i++) {
         const z = -2.45 + (i % 3) * 0.96;
         const y = i < 3 ? 1.06 : 1.465;
-        box(3.66, y, z, 0.83, 0.043, 0.62, plaster);
+        cabinetBox(3.66, y, z, 0.83, 0.043, 0.62, plaster);
       }
       const stocked = Object.entries(day.stock).filter(([, count]) => count > 0).slice(0, 6);
       stocked.forEach(([id, count], i) => {
         const z = -2.45 + (i % 3) * 0.96;
         const y = i < 3 ? 1.29 : 1.68;
         const icon = recipes[id].icon;
-        item(icon, 3.55, y, z, 0.47);
-        if (count > 1) item(icon, 3.77, y, z + 0.18, 0.35);
+        item(icon, cabinet.x - 0.23, y, z + cabinet.z + 1.44, 0.47);
+        if (count > 1) item(icon, cabinet.x - 0.01, y, z + cabinet.z + 1.62, 0.35);
       });
 
       for (const { x, z, w, d } of tables) {
-        box(x, 0.82, z, w - 0.12, 0.12, d - 0.12, top);
+        box(x, 0.82, z, w, 0.12, d, top);
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
           box(x + sx * (w / 2 - 0.26), 0, z + sz * (d / 2 - 0.25), 0.13, 0.83, 0.13, base);
         }
@@ -716,41 +1009,28 @@
       }
 
       if (decor.decorations === "plants") {
-        item("🪴", -4.98, 1.49, 3.3, 0.95);
-        item("🪴", 4.64, 0.79, -5.32, 1.6);
-        item("🪴", -4.66, 0.68, 5.06, 1.34);
+        item("🪴", -9.05, 0.60, 7.45, 1.2);
+        item("🪴", 8.88, 0.79, -5.32, 1.6);
+        item("🪴", -8.67, 0.68, -6.45, 1.34);
       } else if (decor.decorations === "lights") {
         for (let i = 0; i < 13; i++) {
-          const x = -5.34 + i * 0.89;
+          const x = -8.9 + i * 1.48;
           const y = 2.97 - 0.20 * Math.sin(i / 12 * Math.PI);
-          box(x, y, -5.64, 0.055, 0.19, 0.07, edge);
-          box(x, y - 0.08, -5.64, 0.14, 0.13, 0.13, i % 2 ? "#ffd387" : "#fff1b1");
+          box(x, y, -8.64, 0.055, 0.19, 0.07, edge);
+          box(x, y - 0.08, -8.64, 0.14, 0.13, 0.13, i % 2 ? "#ffd387" : "#fff1b1");
         }
       } else {
-        for (const [x, icon] of [[-2.45, "🐾"], [2.45, "🦴"]]) {
-          box(x, 2.15, -5.86, 0.82, 0.82, 0.12, edge);
-          box(x, 2.21, -5.78, 0.70, 0.70, 0.055, plaster);
+        for (const [x, icon] of [[-1.78, "🐾"], [3.78, "🦴"]]) {
+          box(x, 2.15, -8.86, 0.82, 0.82, 0.12, edge);
+          box(x, 2.21, -8.78, 0.70, 0.70, 0.055, plaster);
           sprites.push({ entry: texture(icon, () => textImage(icon, edge, null, true)), x, y: 2.55,
-            z: -5.737, width: 0.56, height: 0.56, fixed: true });
+            z: -8.737, width: 0.56, height: 0.56, fixed: true });
         }
       }
 
-      for (const { kind, x, y, z } of decor.items) {
-        if (kind === "stool") {
-          box(x, y + 0.43, z, 0.52, 0.10, 0.52, top);
-          for (const dx of [-0.17, 0.17]) for (const dz of [-0.17, 0.17]) {
-            box(x + dx, y, z + dz, 0.08, 0.43, 0.08, base);
-          }
-        } else if (kind === "bed") {
-          box(x, y, z, 0.89, 0.12, 0.65, trim);
-          box(x, y + 0.12, z, 0.70, 0.055, 0.48, plaster);
-          box(x, y + 0.12, z - 0.28, 0.89, 0.15, 0.09, trim);
-          for (const dx of [-0.4, 0.4]) box(x + dx, y + 0.12, z, 0.09, 0.15, 0.62, trim);
-        } else {
-          const { icon, size } = props[kind];
-          item(icon, x, y + size * 0.49, z, size);
-        }
-      }
+      decor.items.forEach((object, index) => {
+        if (index !== movingIndex) buildProp(object, [base, top, edge], trim, plaster);
+      });
 
       gl.bindBuffer(gl.ARRAY_BUFFER, sceneBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vertices), gl.STATIC_DRAW);
@@ -767,7 +1047,7 @@
       }
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const { x, z, yaw, pitch } = camera;
-      gl.uniform3f(uniforms.eye, x, 1.58, z);
+      gl.uniform3f(uniforms.eye, x, eyeHeight, z);
       gl.uniform4f(uniforms.rotation, Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch));
       gl.uniform1f(uniforms.aspect, width / height);
       gl.uniform1i(uniforms.textured, 0);
@@ -779,7 +1059,7 @@
       for (const sprite of sprites) {
         if (!sprite.entry.ready) continue;
         const half = sprite.width / 2;
-        const dx = half * (sprite.fixed ? 1 : Math.cos(yaw));
+        const dx = half * (sprite.fixed ? (sprite.reverse ? -1 : 1) : Math.cos(yaw));
         const dz = sprite.fixed ? 0 : half * Math.sin(yaw);
         const y1 = sprite.y - sprite.height / 2, y2 = sprite.y + sprite.height / 2;
         const data = [];

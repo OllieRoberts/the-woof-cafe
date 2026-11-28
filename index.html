@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f3e8">
   <title>The Woof Cafe</title>
-  <link rel="stylesheet" href="style.css?v=5">
-  <script src="game.js?v=5" defer></script>
-  <script src="room.js?v=5" defer></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="game.js?v=6" defer></script>
+  <script src="room.js?v=6" defer></script>
 </head>
 <body data-theme="rose">
   <header class="topbar">
@@ -111,7 +111,7 @@
 
   <main id="cafe-room" hidden>
     <div class="room-bar">
-      <div><h1 id="room-title">Explore café</h1><p>Walk through your kitchen and make it your own.</p></div>
+      <div><h1 id="room-title">Explore café</h1><p>Explore the kitchen, ordering counter and seating lounge.</p></div>
       <div class="room-actions">
         <button class="primary" id="decorate-room" type="button" aria-expanded="false" aria-controls="room-decor">✦ Decorate</button>
         <button class="outline" id="leave-room" type="button">Back to service</button>
@@ -142,12 +142,23 @@
         <button class="tile" type="button" data-prop="stool" aria-pressed="false"><span aria-hidden="true">🪑</span>Stool</button>
         <button class="tile" type="button" data-prop="jar" aria-pressed="false"><span aria-hidden="true">🫙</span>Treat jar</button>
         <button class="tile" type="button" data-prop="bed" aria-pressed="false"><span aria-hidden="true">🧺</span>Dog bed</button>
+        <button class="tile" type="button" data-prop="water" aria-pressed="false"><span aria-hidden="true">💧</span>Water bowl</button>
+        <button class="tile" type="button" data-prop="books" aria-pressed="false"><span aria-hidden="true">📚</span>Books</button>
+        <button class="tile" type="button" data-prop="cushion" aria-pressed="false"><span aria-hidden="true">🟨</span>Cushion</button>
+        <button class="tile" type="button" data-prop="toy" aria-pressed="false"><span aria-hidden="true">🦴</span>Dog toy</button>
+        <button class="tile" type="button" data-prop="mug" aria-pressed="false"><span aria-hidden="true">☕</span>Mug</button>
+        <button class="tile" type="button" data-prop="basket" aria-pressed="false"><span aria-hidden="true">🧺</span>Toy basket</button>
+        <button class="tile" type="button" data-prop="clock" aria-pressed="false"><span aria-hidden="true">🕰️</span>Table clock</button>
+        <button class="tile" type="button" data-prop="sideTable" aria-pressed="false"><span aria-hidden="true">🪵</span>Side table</button>
       </div>
       <p id="room-decor-status" class="room-help" role="status">Drag an item onto the room, or select one and tap a spot.</p>
       <div class="decor-actions">
         <button id="room-place" class="outline" type="button" disabled>Place at marker</button>
         <button id="room-undo" class="outline" type="button" disabled>Undo last</button>
       </div>
+      <label class="placed-label" for="room-placed">Placed items</label>
+      <select id="room-placed"><option value="">Choose an item to pick up</option></select>
+      <button id="room-remove" class="outline" type="button" disabled>Remove picked-up item</button>
       <form id="room-decor-form">
         <label for="room-walls">Wall colour</label>
         <select name="walls" id="room-walls"><option value="rose">Strawberry</option><option value="mint">Garden Mint</option><option value="blue">Blueberry</option></select>
