@@ -7,35 +7,86 @@ const ingredients = {
   carrot: ["🥕", "Carrot"],
   pumpkin: ["🎃", "Pumpkin"],
   yoghurt: ["🥛", "Yoghurt"],
+  apple: ["🍎", "Apple"],
+  blueberry: ["🫐", "Blueberries"],
+  salmon: ["🐟", "Salmon"],
+  rice: ["🍚", "Rice"],
+  sweetPotato: ["🍠", "Sweet potato"],
+  egg: ["🥚", "Egg"],
 };
 
 const recipes = {
   biscuit: { name: "Banana Biscuit", icon: "🍪", ingredients: ["banana", "oats"] },
   bowl: { name: "Chicken Bowl", icon: "🍲", ingredients: ["chicken", "carrot"] },
   pupcup: { name: "Pumpkin Pup Cup", icon: "🍦", ingredients: ["pumpkin", "yoghurt"] },
+  appleCrumble: { name: "Apple Crumble Bites", icon: "🍎", ingredients: ["apple", "oats"] },
+  berrySwirl: { name: "Blueberry Swirl", icon: "🫐", ingredients: ["blueberry", "yoghurt"] },
+  salmonBites: { name: "Salmon Rice Bites", icon: "🍙", ingredients: ["salmon", "rice"] },
+  yamFries: { name: "Sweet Potato Fries", icon: "🍟", ingredients: ["sweetPotato", "egg"] },
+  pumpkinPorridge: { name: "Pumpkin Porridge", icon: "🥣", ingredients: ["pumpkin", "oats"] },
+  chickenPops: { name: "Chicken & Rice Pops", icon: "🍢", ingredients: ["chicken", "rice"] },
+  berryMuffin: { name: "Blueberry Muffin", icon: "🧁", ingredients: ["blueberry", "oats"] },
+  sunsetMash: { name: "Sunset Mash", icon: "🍠", ingredients: ["carrot", "sweetPotato"] },
+  appleIce: { name: "Apple Frozen Yoghurt", icon: "🍨", ingredients: ["apple", "yoghurt"] },
+  salmonScramble: { name: "Salmon Scramble", icon: "🍳", ingredients: ["salmon", "egg"] },
+  bananaPancake: { name: "Banana Pancake", icon: "🥞", ingredients: ["banana", "egg"] },
+  carrotCake: { name: "Carrot Cake Bites", icon: "🥕", ingredients: ["carrot", "oats"] },
+  pumpkinRisotto: { name: "Pumpkin Risotto", icon: "🎃", ingredients: ["pumpkin", "rice"] },
+  chickenPie: { name: "Chicken & Sweet Potato Pie", icon: "🥧", ingredients: ["chicken", "sweetPotato"] },
+  bananaSplit: { name: "Berry Banana Split", icon: "🍌", ingredients: ["blueberry", "banana"] },
 };
 
-const customers = [
-  { name: "Pip the Chihuahua", image: "chihuahua", recipe: "biscuit", line: "Something crunchy, please!" },
-  { name: "Scout the Kelpie", image: "kelpie", recipe: "bowl", line: "Herding makes me hungry." },
-  { name: "Maple the Springer Spaniel", image: "english_springer_spaniel", recipe: "pupcup", line: "I'd love a cool treat after my run." },
+// Alternate order menus so two successive days never request the same dish.
+const orderMenus = [
+  ["biscuit", "bowl", "pupcup", "appleCrumble", "berrySwirl", "salmonBites", "yamFries", "pumpkinPorridge", "chickenPops"],
+  ["berryMuffin", "sunsetMash", "appleIce", "salmonScramble", "bananaPancake", "carrotCake", "pumpkinRisotto", "chickenPie", "bananaSplit"],
 ];
 
-const judge = {
-  name: "Judge Pickles the Pug",
-  image: "pug",
-  recipe: "biscuit",
-  line: "I'll try a café classic for my judging round.",
+const dogs = {
+  chihuahua: { name: "Pip the Chihuahua", line: "Hello! I could do with a little snack." },
+  kelpie: { name: "Scout the Kelpie", line: "I've been out running all morning." },
+  english_springer_spaniel: { name: "Maple the Springer Spaniel", line: "I followed my nose straight here!" },
+  golden_retriever: { name: "Sunny the Golden Retriever", line: "Can I have a treat for being a very good dog?" },
+  dachshund: { name: "Bean the Dachshund", line: "Short legs, big appetite!" },
+  dalmatian: { name: "Dot the Dalmatian", line: "I spotted your café from across the street." },
+  border_collie: { name: "Fern the Border Collie", line: "Time for a snack between rounds of fetch." },
+  shiba_inu: { name: "Mochi the Shiba Inu", line: "I know exactly what I'd like today." },
+  cavalier: { name: "Peaches the Cavalier", line: "This looks like a lovely spot for a snack." },
+  pug: { name: "Judge Pickles the Pug", line: "I'll start the judging with a taste test." },
+  french_bulldog: { name: "Judge Brie the French Bulldog", line: "I'm ready to taste your next dish." },
+  toy_poodle: { name: "Judge Truffle the Toy Poodle", line: "One more dish before we decide on the award." },
 };
 
-const saveKey = "the-woof-cafe-v1";
+const judges = ["pug", "french_bulldog", "toy_poodle"];
+const regulars = Object.keys(dogs).filter((id) => !judges.includes(id));
+const customerSlots = 6;
+const starsToQualify = 3;
+const saveKey = "the-woof-cafe-v2";
 const defaultName = "The Woof Cafe";
-const emptyDay = () => ({
-  customerIndex: 0,
-  stars: 0,
-  phase: "ordering",
-  stock: { biscuit: 0, bowl: 0, pupcup: 0 },
-});
+
+function shuffled(items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const other = Math.floor(Math.random() * (i + 1));
+    [result[i], result[other]] = [result[other], result[i]];
+  }
+  return result;
+}
+
+function emptyDay(menu = 0, previousDogs = [], keepOriginalOrders = false) {
+  const familiar = regulars.slice(0, 3);
+  const lineup = keepOriginalOrders ? [...familiar, ...shuffled(regulars.slice(3))]
+    : [...shuffled(regulars.filter((id) => !previousDogs.includes(id))), ...shuffled(previousDogs)];
+  const orders = keepOriginalOrders ? orderMenus[0] : shuffled(orderMenus[menu]);
+  return {
+    menu,
+    queue: [...lineup.slice(0, customerSlots), ...judges].map((dog, i) => ({ dog, recipe: orders[i] })),
+    customerIndex: 0,
+    stars: 0,
+    phase: "ordering",
+    stock: {},
+  };
+}
 
 const preferences = { name: defaultName, theme: "rose" };
 let day = emptyDay();
@@ -44,6 +95,20 @@ try {
   if (saved) {
     Object.assign(preferences, saved.preferences);
     day = saved.day || day;
+  } else {
+    const legacy = JSON.parse(localStorage.getItem("the-woof-cafe-v1"));
+    if (legacy) {
+      Object.assign(preferences, legacy.preferences);
+      day = emptyDay(0, [], true);
+      if (legacy.day) {
+        const { customerIndex, stars, phase, stock } = legacy.day;
+        Object.assign(day, { customerIndex, stars, phase, stock });
+        if (customerIndex >= 3) {
+          day.customerIndex = customerSlots;
+          day.phase = "ordering";
+        }
+      }
+    }
   }
 } catch {
   // Storage can be unavailable in some browsers. The café still works for this session.
@@ -63,7 +128,8 @@ const designForm = get("design-form");
 const customerName = get("customer-name");
 customerName.tabIndex = -1;
 
-let recipeId = "biscuit";
+const recipePicker = get("recipes");
+let recipeId = "";
 const added = new Set();
 let selectedTreat = null;
 
@@ -83,20 +149,9 @@ function makeTile(icon, label) {
   return button;
 }
 
-const recipeButtons = {};
 const stockButtons = {};
-
 for (const [id, recipe] of Object.entries(recipes)) {
-  const recipeButton = makeTile(recipe.icon, recipe.name);
-  recipeButton.addEventListener("click", () => {
-    if (recipeId === id) return;
-    recipeId = id;
-    added.clear();
-    get("kitchen-feedback").textContent = "";
-    renderKitchen();
-  });
-  recipeButtons[id] = recipeButton;
-  get("recipes").append(recipeButton);
+  recipePicker.add(new Option(recipe.name, id));
 
   const stockButton = makeTile(recipe.icon, recipe.name);
   const quantity = document.createElement("small");
@@ -109,6 +164,13 @@ for (const [id, recipe] of Object.entries(recipes)) {
   stockButtons[id] = { button: stockButton, quantity };
   get("stock").append(stockButton);
 }
+
+recipePicker.addEventListener("change", () => {
+  recipeId = recipePicker.value;
+  added.clear();
+  get("kitchen-feedback").textContent = "";
+  renderKitchen();
+});
 
 const ingredientButtons = {};
 for (const [id, [icon, name]] of Object.entries(ingredients)) {
@@ -133,67 +195,76 @@ function applyDesign() {
   document.body.dataset.theme = preferences.theme;
 }
 
-function currentCustomer() {
-  return customers[day.customerIndex] ?? judge;
+function currentOrder() {
+  return day.queue[day.customerIndex];
 }
 
 function renderOrder() {
-  const customer = currentCustomer();
-  const name = get("cafe-title").textContent;
-  const isJudge = customer === judge;
-  const stage = isJudge ? "CAFÉ JUDGING" : `CUSTOMER 0${day.customerIndex + 1}`;
-  get("order-stage").textContent = stage;
+  const order = currentOrder();
+  const customer = dogs[order.dog];
+  const judgeNumber = day.customerIndex - customerSlots + 1;
+  const isJudge = judgeNumber > 0;
+  const approved = isJudge ? judgeNumber - Number(day.phase === "ordering") : 0;
+  const served = day.phase === "served";
+
+  get("order-stage").textContent = isJudge ? `JUDGE ${judgeNumber} OF ${judges.length}` : `CUSTOMER ${day.customerIndex + 1}`;
   customerName.textContent = customer.name;
-  get("customer-image").src = `dog_${customer.image}.png`;
+  get("customer-image").src = `dog_${order.dog}.png`;
 
   const orderText = get("order-text");
   if (day.phase === "won") {
-    orderText.textContent = `🏆 Gold Paw Award! The judges loved your biscuit. Congratulations, ${name}!`;
-  } else if (day.phase === "served") {
-    orderText.textContent = "That was delicious! You've earned one star.";
+    orderText.textContent = `🏆 Gold Paw Award! All three judges loved their dishes. Congratulations, ${preferences.name}!`;
+  } else if (served) {
+    orderText.textContent = isJudge ? "Delicious! This dish has my approval."
+      : "That was delicious! You've earned one star.";
   } else {
     const treat = document.createElement("strong");
-    treat.textContent = recipes[customer.recipe].name;
-    orderText.replaceChildren(customer.line + " Could I have a ", treat, "?");
+    treat.textContent = recipes[order.recipe].name;
+    orderText.replaceChildren(customer.line + " I'd like the ", treat, ", please.");
   }
 
   const stars = get("stars");
-  stars.textContent = "★".repeat(day.stars) + "☆".repeat(customers.length - day.stars);
-  stars.setAttribute("aria-label", `${day.stars} of ${customers.length} stars`);
-  get("progress").textContent = day.stars < customers.length
-    ? `${day.stars} of ${customers.length} happy dogs to unlock judging`
-    : "3 happy dogs · Judging unlocked";
+  const filled = isJudge ? approved : Math.min(day.stars, starsToQualify);
+  stars.textContent = "★".repeat(filled) + "☆".repeat(3 - filled);
+  stars.setAttribute("aria-label", isJudge ? `${approved} of 3 judges approved` : `${day.stars} customer stars`);
+  get("progress").textContent = isJudge ? `${approved} of 3 judges approved`
+    : day.stars >= starsToQualify ? `${day.stars} happy dogs · Judging unlocked`
+    : `${day.stars} of ${starsToQualify} happy dogs to unlock judging`;
 
-  get("next-customer").hidden = day.phase !== "served" || day.stars === customers.length;
-  get("start-judging").hidden = day.phase !== "served" || day.stars !== customers.length;
+  const canContinue = served && (isJudge || day.customerIndex < customerSlots - 1);
+  const next = get("next-customer");
+  next.hidden = !canContinue;
+  next.textContent = isJudge ? "Meet next judge →" : "Next customer →";
+  get("start-judging").hidden = !served || isJudge || day.stars < starsToQualify;
   get("replay").hidden = day.phase !== "won";
 }
 
 function renderKitchen() {
   const closed = day.phase === "won";
-  for (const [id, button] of Object.entries(recipeButtons)) {
-    button.setAttribute("aria-pressed", id === recipeId);
-    button.disabled = closed;
-  }
+  recipePicker.disabled = closed;
+  recipePicker.value = recipeId;
   for (const [id, button] of Object.entries(ingredientButtons)) {
     button.setAttribute("aria-pressed", added.has(id));
-    button.disabled = closed;
+    button.disabled = closed || !recipeId;
   }
-  get("recipe-note").textContent = recipes[recipeId].ingredients
-    .map((id) => ingredients[id][1]).join(" + ");
+  get("recipe-note").textContent = recipeId
+    ? recipes[recipeId].ingredients.map((id) => ingredients[id][1]).join(" + ") : "";
   get("ingredient-count").textContent = `${added.size} / 2 added`;
-  get("cook").disabled = closed || added.size !== 2;
+  get("cook").disabled = closed || !recipeId || added.size !== 2;
 }
 
 function renderCabinet() {
   const canServe = day.phase === "ordering";
   for (const [id, { button, quantity }] of Object.entries(stockButtons)) {
     const count = day.stock[id];
-    quantity.textContent = count ? `${count} ready` : "Empty";
+    quantity.textContent = `${count} ready`;
+    button.hidden = !count;
     button.disabled = !count || !canServe;
     button.setAttribute("aria-pressed", selectedTreat === id);
   }
   const total = Object.values(day.stock).reduce((sum, count) => sum + count, 0);
+  get("cabinet-empty").hidden = total > 0;
+  get("stock").hidden = total === 0;
   get("stock-count").textContent = `${total} ${total === 1 ? "treat" : "treats"} stocked`;
   get("serve").disabled = !canServe || !selectedTreat || !day.stock[selectedTreat];
 }
@@ -205,13 +276,13 @@ function render() {
 }
 
 get("cook").addEventListener("click", () => {
-  if (day.phase === "won" || added.size !== 2) return;
+  if (day.phase === "won" || !recipeId || added.size !== 2) return;
   const recipe = recipes[recipeId];
   if (!recipe.ingredients.every((id) => added.has(id))) {
     get("kitchen-feedback").textContent = `Try ${recipe.ingredients.map((id) => ingredients[id][1]).join(" and ")} for this recipe.`;
     return;
   }
-  day.stock[recipeId] += 1;
+  day.stock[recipeId] = (day.stock[recipeId] || 0) + 1;
   selectedTreat = day.phase === "ordering" ? recipeId : null;
   added.clear();
   save();
@@ -223,27 +294,28 @@ get("cook").addEventListener("click", () => {
 
 get("serve").addEventListener("click", () => {
   if (day.phase !== "ordering" || !selectedTreat || !day.stock[selectedTreat]) return;
-  const customer = currentCustomer();
+  const { recipe } = currentOrder();
+  const isJudge = day.customerIndex >= customerSlots;
   day.stock[selectedTreat] -= 1;
-  if (selectedTreat !== customer.recipe) {
-    get("serve-feedback").textContent = `They'd still like a ${recipes[customer.recipe].name}. Try again!`;
-    const nextTreat = Object.keys(day.stock).find((id) => day.stock[id]);
-    selectedTreat = nextTreat ?? null;
+  if (selectedTreat !== recipe) {
+    get("serve-feedback").textContent = `They'd still like the ${recipes[recipe].name}. Try again!`;
+    selectedTreat = Object.keys(day.stock).find((id) => day.stock[id]) ?? null;
     renderCabinet();
-    if (!selectedTreat) recipeButtons[recipeId].focus();
+    if (!selectedTreat) recipePicker.focus();
   } else {
     selectedTreat = null;
-    if (customer === judge) {
+    if (day.customerIndex === day.queue.length - 1) {
       day.phase = "won";
       get("serve-feedback").textContent = "Gold Paw Award earned!";
     } else {
-      day.stars += 1;
       day.phase = "served";
-      get("serve-feedback").textContent = "Happy customer. One star earned!";
+      if (!isJudge) day.stars += 1;
+      get("serve-feedback").textContent = isJudge ? "Judge approved your dish!"
+        : "Happy customer. One star earned!";
     }
     render();
     const nextAction = day.phase === "won" ? "replay"
-      : day.stars === customers.length ? "start-judging" : "next-customer";
+      : get("start-judging").hidden ? "next-customer" : "start-judging";
     get(nextAction).focus();
   }
   save();
@@ -257,21 +329,25 @@ function nextOrder() {
   customerName.focus();
 }
 
-function advanceCustomer() {
-  if (day.phase !== "served") return;
-  day.customerIndex += 1;
+function openOrder(index) {
+  day.customerIndex = index;
   day.phase = "ordering";
+  recipeId = "";
+  added.clear();
   nextOrder();
 }
 
-get("next-customer").addEventListener("click", advanceCustomer);
-get("start-judging").addEventListener("click", advanceCustomer);
+get("next-customer").addEventListener("click", () => {
+  if (!get("next-customer").hidden) openOrder(day.customerIndex + 1);
+});
+get("start-judging").addEventListener("click", () => {
+  if (!get("start-judging").hidden) openOrder(customerSlots);
+});
 get("replay").addEventListener("click", () => {
   if (day.phase !== "won") return;
-  day = emptyDay();
-  recipeId = "biscuit";
-  added.clear();
-  nextOrder();
+  const previousDogs = day.queue.slice(0, customerSlots).map(({ dog }) => dog);
+  day = emptyDay(1 - day.menu, previousDogs);
+  openOrder(0);
 });
 
 get("open-design").addEventListener("click", () => {
@@ -291,4 +367,5 @@ designForm.addEventListener("submit", (event) => {
 });
 
 applyDesign();
+save();
 render();

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f3e8">
   <title>The Woof Cafe</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="game.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="game.js?v=2" defer></script>
 </head>
 <body data-theme="rose">
   <header class="topbar">
@@ -39,7 +39,7 @@
           <p id="progress"></p>
           <div class="order-actions">
             <button class="primary" type="button" id="next-customer" hidden>Next customer <span aria-hidden="true">→</span></button>
-            <button class="primary" type="button" id="start-judging" hidden>Meet the judge <span aria-hidden="true">→</span></button>
+            <button class="primary" type="button" id="start-judging" hidden>Start judging <span aria-hidden="true">→</span></button>
             <button class="primary" type="button" id="replay" hidden>Open for a new day <span aria-hidden="true">→</span></button>
           </div>
         </div>
@@ -53,7 +53,8 @@
           <h2 id="kitchen-title">Kitchen</h2>
         </div>
         <p class="instruction">Pick a recipe and add its two ingredients.</p>
-        <div id="recipes" class="recipes" role="group" aria-label="Recipes"></div>
+        <label for="recipes">Recipe</label>
+        <select id="recipes"><option value="">Choose a dish</option></select>
         <p class="recipe-note" id="recipe-note"></p>
         <div id="ingredients" class="ingredients" role="group" aria-label="Ingredients"></div>
         <div class="kitchen-footer">
@@ -70,6 +71,7 @@
         </div>
         <p class="instruction">Select a stocked treat and serve it to the dog.</p>
         <div class="cabinet">
+          <p id="cabinet-empty" class="cabinet-empty">The cabinet is empty. Make a dish to stock it.</p>
           <div id="stock" class="stock" role="group" aria-label="Display cabinet treats"></div>
         </div>
         <div class="kitchen-footer cabinet-footer">

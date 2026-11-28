@@ -15,7 +15,7 @@ body { margin: 0; min-width: 280px; }
 body[data-theme="rose"] { --accent: #923f50; --deep: #763041; --tint: #fae8e7; --wall: #f5d9cb; --stripe: #d78f94; --wood: #b56f5a; }
 body[data-theme="mint"] { --accent: #35634d; --deep: #244b3a; --tint: #e7f1e3; --wall: #dce9d0; --stripe: #8fb69a; --wood: #759078; }
 body[data-theme="blue"] { --accent: #4c5486; --deep: #3c426e; --tint: #ecedf9; --wall: #e0e2f3; --stripe: #9ea6d5; --wood: #767dae; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
@@ -64,7 +64,7 @@ h2 { font-size: 26px; }
 .station { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper); box-shadow: 0 4px 12px #5b3a250a; }
 .station-heading { display: flex; align-items: center; gap: 10px; }
 .instruction { margin: 9px 0 16px; font-size: 14px; color: var(--muted); }
-.recipes, .ingredients, .stock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ingredients, .stock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { min-width: 0; min-height: 57px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 10px; padding: 6px 4px; font-size: 12px; font-weight: 680; overflow-wrap: anywhere; }
 .tile-icon { display: block; font-size: 20px; margin-bottom: 3px; }
 .tile:hover:not(:disabled) { border-color: var(--accent); }
@@ -101,3 +101,8 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 15px;
   .shop-shelf { bottom: 59px; }
   .order-panel, .station { padding: 16px; }
 }
+
+label[for="recipes"] { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 700; }
+#recipes { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.cabinet-empty { display: grid; min-height: 115px; place-items: center; padding: 12px; color: var(--muted); font-size: 14px; text-align: center; }
+.order-actions { flex-wrap: wrap; gap: 8px; }
