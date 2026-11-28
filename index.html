@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f3e8">
+  <title>The Woof Cafe</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body data-theme="rose">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./"><span class="brand-icon" aria-hidden="true">🐾</span> The Woof Cafe</a>
+      <button class="outline" type="button" id="open-design">✦ <span>Design café</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="shop" aria-label="Café counter">
+      <div class="shop-scene">
+        <div class="shop-window" aria-hidden="true"><div class="sun"></div><div class="hill"></div></div>
+        <div class="shop-shelf" aria-hidden="true"><span>🪴</span><span>🫙</span><span>☕</span></div>
+        <h1 id="cafe-title">The Woof Cafe</h1>
+        <div class="awning" aria-hidden="true"></div>
+        <div class="scene-dog"><img id="customer-image" src="dog_chihuahua.png" alt=""></div>
+        <div class="counter" aria-hidden="true"></div>
+      </div>
+      <div class="order-panel">
+        <div class="order-heading">
+          <div>
+            <p class="eyebrow" id="order-stage">CUSTOMER 01</p>
+            <h2 id="customer-name">Pip the Chihuahua</h2>
+          </div>
+          <div class="stars" id="stars" role="img" aria-label="0 of 3 stars">☆☆☆</div>
+        </div>
+        <p class="order-text" id="order-text"></p>
+        <div class="order-footer">
+          <p id="progress"></p>
+          <div class="order-actions">
+            <button class="primary" type="button" id="next-customer" hidden>Next customer <span aria-hidden="true">→</span></button>
+            <button class="primary" type="button" id="start-judging" hidden>Meet the judge <span aria-hidden="true">→</span></button>
+            <button class="primary" type="button" id="replay" hidden>Open for a new day <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="stations">
+      <section class="station" aria-labelledby="kitchen-title">
+        <div class="station-heading">
+          <span class="station-icon" aria-hidden="true">🥣</span>
+          <h2 id="kitchen-title">Kitchen</h2>
+        </div>
+        <p class="instruction">Pick a recipe and add its two ingredients.</p>
+        <div id="recipes" class="recipes" role="group" aria-label="Recipes"></div>
+        <p class="recipe-note" id="recipe-note"></p>
+        <div id="ingredients" class="ingredients" role="group" aria-label="Ingredients"></div>
+        <div class="kitchen-footer">
+          <span id="ingredient-count">0 / 2 added</span>
+          <button class="primary" type="button" id="cook">Make & stock <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="feedback" id="kitchen-feedback" role="status"></p>
+      </section>
+
+      <section class="station cabinet-station" aria-labelledby="cabinet-title">
+        <div class="station-heading">
+          <span class="station-icon" aria-hidden="true">🍽️</span>
+          <h2 id="cabinet-title">Display cabinet</h2>
+        </div>
+        <p class="instruction">Select a stocked treat and serve it to the dog.</p>
+        <div class="cabinet">
+          <div id="stock" class="stock" role="group" aria-label="Display cabinet treats"></div>
+        </div>
+        <div class="kitchen-footer cabinet-footer">
+          <span id="stock-count">0 treats stocked</span>
+          <button class="primary" type="button" id="serve" disabled>Serve treat <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="feedback" id="serve-feedback" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="design-dialog" aria-labelledby="design-title">
+    <form id="design-form">
+      <div class="dialog-heading">
+        <h2 id="design-title">Design your café</h2>
+        <button class="outline" id="close-design" type="button" aria-label="Close café design">✕</button>
+      </div>
+      <label for="shop-name">Café name</label>
+      <input id="shop-name" name="shopName" type="text" maxlength="28" required>
+      <fieldset>
+        <legend>Shop style</legend>
+        <label class="theme-choice"><input type="radio" name="theme" value="rose"><span class="swatch rose"></span> Strawberry</label>
+        <label class="theme-choice"><input type="radio" name="theme" value="mint"><span class="swatch mint"></span> Garden Mint</label>
+        <label class="theme-choice"><input type="radio" name="theme" value="blue"><span class="swatch blue"></span> Blueberry</label>
+      </fieldset>
+      <button class="primary" type="submit">Save design</button>
+    </form>
+  </dialog>
+</body>
+</html>
