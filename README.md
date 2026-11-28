@@ -12,6 +12,10 @@ There are 18 cookable dishes and nine regulars. Orders are unique within a day, 
 
 Your current day, cabinet stock and café design save in your browser. After judging, **Open for a new day** resets the orders and stock and keeps your café design.
 
+## First-person café
+
+Select **Explore café** to step into the kitchen. Move with WASD or the arrow keys, and drag the view to look around. On touch screens, use the movement pad. Approach the prep bench, cabinet or counter and press **E** or tap its action to jump straight to that station in service mode. The 3D cabinet shows dishes you’ve stocked, and **Decorate** lets you change the walls, benches, rug and finishing touches. Decorations save in your browser.
+
 ## Rush Mode
 
 Select **Start Rush** for a 60-second timed shift. Correct orders earn points and boost your streak. Serve within five seconds for bonus points, and earn three extra seconds every three correct orders in a row. Every fourth order is an Express order with a bigger speed bonus. On a keyboard, use the ingredient keys shown on the tiles and press **S** to make and serve. The shift ends when the clock runs out or you serve all 18 orders. Your best score saves in the browser, and you can return to your saved Café Day at any time.

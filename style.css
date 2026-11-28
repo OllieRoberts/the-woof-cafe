@@ -110,7 +110,7 @@ label[for="recipes"] { display: block; margin-bottom: 5px; font-size: 13px; font
 .mode-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
 .mode-bar h2 { font-size: 22px; }
 .mode-bar p { margin-top: 3px; font-size: 14px; color: var(--muted); }
-.mode-actions { flex-shrink: 0; }
+.mode-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .rush-stats { display: grid; grid-template-columns: repeat(4, 1fr); position: sticky; top: 6px; z-index: 5; gap: 6px 12px; padding: 9px 14px; margin-bottom: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 12px #5b3a2518; font-variant-numeric: tabular-nums; }
 .rush-stats span { display: block; font-size: 12px; color: var(--muted); }
 .rush-stats strong { font-size: 20px; color: var(--deep); }
@@ -132,4 +132,30 @@ label[for="recipes"] { display: block; margin-bottom: 5px; font-size: 13px; font
 }
 @media (hover: none), (pointer: coarse) {
   .shortcut-help { display: none; }
+}
+
+#cafe-room { max-width: 1320px; }
+.room-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.room-bar h1 { font-size: clamp(24px, 4vw, 36px); }
+.room-bar p, .room-help { color: var(--muted); font-size: 13px; }
+.room-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.room-view { position: relative; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: #eadccc; }
+#room-canvas { display: block; width: 100%; height: clamp(345px, 65dvh, 740px); touch-action: none; cursor: grab; }
+#room-canvas:active { cursor: grabbing; }
+#room-canvas:focus-visible { outline-offset: -4px; }
+.room-location { position: absolute; top: 12px; left: 12px; background: #fffaf0; color: #422f25; border-radius: 9px; padding: 7px 10px; font-size: 13px; font-weight: 700; pointer-events: none; }
+.room-reticle { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 9px; height: 9px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 0 1px #33292280; pointer-events: none; }
+.room-use { position: absolute; bottom: 18px; right: 12px; }
+.room-pad { position: absolute; left: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 40px); gap: 4px; }
+.room-pad button { min-height: 40px; padding: 0; touch-action: none; background: #fffaf0; color: #422f25; border: 1px solid #70504550; border-radius: 8px; font-weight: 750; font-size: 19px; }
+.room-pad button:active { background: var(--tint); }
+.room-help { margin-top: 10px; }
+#room-touch-help { display: none; }
+#room-decor-form > label { display: block; margin: 10px 0 5px; font-size: 14px; font-weight: 700; }
+#room-decor-form select { width: 100%; min-height: 40px; padding: 7px; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+#room-decor-form > button { margin-top: 16px; }
+
+@media (hover: none), (pointer: coarse) {
+  #room-help { display: none; }
+  #room-touch-help { display: block; }
 }

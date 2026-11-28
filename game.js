@@ -399,6 +399,7 @@ function renderMode() {
     ? "Fast orders earn bonus points. Every third correct order in a row adds 3 seconds."
     : "Serve customers and earn the Gold Paw Award.";
   get("start-rush").hidden = Boolean(rush);
+  get("enter-room").hidden = Boolean(rush);
   get("exit-rush").hidden = !rush;
   get("rush-stats").hidden = !rush;
   get("rush-shortcuts").hidden = !rush || rush.finished;

@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f3e8">
   <title>The Woof Cafe</title>
-  <link rel="stylesheet" href="style.css?v=3">
-  <script src="game.js?v=3" defer></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script src="game.js?v=4" defer></script>
+  <script src="room.js?v=4" defer></script>
 </head>
 <body data-theme="rose">
   <header class="topbar">
@@ -16,13 +17,14 @@
     </div>
   </header>
 
-  <main>
+  <main id="cafe-game">
     <section class="mode-bar" aria-labelledby="mode-title">
       <div>
         <h2 id="mode-title">Café Day</h2>
         <p id="mode-detail">Serve customers and earn the Gold Paw Award.</p>
       </div>
       <div class="mode-actions">
+        <button class="outline" type="button" id="enter-room">Explore café</button>
         <button class="primary" type="button" id="start-rush">⚡ Start Rush</button>
         <button class="outline" type="button" id="exit-rush" hidden>Back to Café Day</button>
       </div>
@@ -43,7 +45,7 @@
         <div class="scene-dog"><img id="customer-image" src="dog_chihuahua.png" alt=""></div>
         <div class="counter" aria-hidden="true"></div>
       </div>
-      <div class="order-panel">
+      <div class="order-panel" id="cafe-orders">
         <div class="order-heading">
           <div>
             <p class="eyebrow" id="order-stage">CUSTOMER 01</p>
@@ -65,7 +67,7 @@
     </section>
 
     <div class="stations">
-      <section class="station" aria-labelledby="kitchen-title">
+      <section class="station" id="cafe-kitchen" aria-labelledby="kitchen-title">
         <div class="station-heading">
           <span class="station-icon" aria-hidden="true">🥣</span>
           <h2 id="kitchen-title">Kitchen</h2>
@@ -86,7 +88,7 @@
         <p id="rush-shortcuts" class="shortcut-help" hidden>Keyboard: 1–0, − and = pick ingredients. S makes and serves.</p>
       </section>
 
-      <section class="station cabinet-station" aria-labelledby="cabinet-title">
+      <section class="station cabinet-station" id="cafe-cabinet" aria-labelledby="cabinet-title">
         <div class="station-heading">
           <span class="station-icon" aria-hidden="true">🍽️</span>
           <h2 id="cabinet-title">Display cabinet</h2>
@@ -104,6 +106,49 @@
       </section>
     </div>
   </main>
+
+  <main id="cafe-room" hidden>
+    <div class="room-bar">
+      <div><h1 id="room-title">Explore café</h1><p>Walk through your kitchen and make it your own.</p></div>
+      <div class="room-actions">
+        <button class="primary" id="decorate-room" type="button">✦ Decorate</button>
+        <button class="outline" id="leave-room" type="button">Back to service</button>
+      </div>
+    </div>
+
+    <div class="room-view">
+      <canvas id="room-canvas" tabindex="0" aria-label="First-person café view" aria-describedby="room-help"></canvas>
+      <div class="room-reticle" aria-hidden="true"></div>
+      <div id="room-location" class="room-location">Inside the café</div>
+      <div class="room-pad" role="group" aria-label="Room movement">
+        <button type="button" data-room-key="arrowleft" aria-label="Turn left">↶</button>
+        <button type="button" data-room-key="w" aria-label="Walk forward">↑</button>
+        <button type="button" data-room-key="arrowright" aria-label="Turn right">↷</button>
+        <button type="button" data-room-key="a" aria-label="Step left">←</button>
+        <button type="button" data-room-key="s" aria-label="Walk back">↓</button>
+        <button type="button" data-room-key="d" aria-label="Step right">→</button>
+      </div>
+      <button class="primary room-use" id="room-use" type="button" hidden></button>
+    </div>
+    <p class="room-help" id="room-help">WASD to move · Drag or use arrow keys to look and move · Approach a station and press E to use it.</p>
+    <p class="room-help" id="room-touch-help">Use the arrows to move and drag the view to look around. Walk up to a station to use it.</p>
+    <p class="room-help" id="room-error" role="status" hidden>3D rendering is unavailable in this browser. You can return to service or save décor for a browser that supports 3D.</p>
+  </main>
+
+  <dialog id="room-decor" aria-labelledby="room-decor-title">
+    <form id="room-decor-form" method="dialog">
+      <div class="dialog-heading"><h2 id="room-decor-title">Decorate your café</h2><button class="outline" type="submit" aria-label="Close decorations">✕</button></div>
+      <label for="room-walls">Wall colour</label>
+      <select name="walls" id="room-walls"><option value="rose">Strawberry</option><option value="mint">Garden Mint</option><option value="blue">Blueberry</option></select>
+      <label for="room-benches">Bench finish</label>
+      <select name="benches" id="room-benches"><option value="oak">Honey oak</option><option value="walnut">Dark walnut</option><option value="cream">Vanilla cream</option></select>
+      <label for="room-rug">Floor rug</label>
+      <select name="rug" id="room-rug"><option value="stripe">Striped</option><option value="checker">Checkerboard</option><option value="none">Bare floor</option></select>
+      <label for="room-decorations">Finishing touches</label>
+      <select name="decorations" id="room-decorations"><option value="plants">Houseplants</option><option value="lights">String lights</option><option value="art">Paw-print artwork</option></select>
+      <button class="primary" type="submit">Done</button>
+    </form>
+  </dialog>
 
   <dialog id="design-dialog" aria-labelledby="design-title">
     <form id="design-form">
