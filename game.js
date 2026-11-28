@@ -63,6 +63,10 @@ const customerSlots = 6;
 const starsToQualify = 3;
 const saveKey = "the-woof-cafe-v2";
 const defaultName = "The Woof Cafe";
+const rushSeconds = 60;
+let rush = null;
+let storyDay;
+let bestScore = 0;
 
 function shuffled(items) {
   const result = [...items];
@@ -95,6 +99,7 @@ try {
   if (saved) {
     Object.assign(preferences, saved.preferences);
     day = saved.day || day;
+    bestScore = saved.bestScore || 0;
   } else {
     const legacy = JSON.parse(localStorage.getItem("the-woof-cafe-v1"));
     if (legacy) {
@@ -116,7 +121,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(saveKey, JSON.stringify({ preferences, day }));
+    localStorage.setItem(saveKey, JSON.stringify({ preferences, day: rush ? storyDay : day, bestScore }));
   } catch {
     // Keep playing with the current session state.
   }
@@ -129,7 +134,7 @@ const customerName = get("customer-name");
 customerName.tabIndex = -1;
 
 const recipePicker = get("recipes");
-let recipeId = "";
+let recipeId = currentOrder().recipe;
 const added = new Set();
 let selectedTreat = null;
 
@@ -173,8 +178,13 @@ recipePicker.addEventListener("change", () => {
 });
 
 const ingredientButtons = {};
-for (const [id, [icon, name]] of Object.entries(ingredients)) {
+const ingredientKeys = "1234567890-=";
+for (const [i, [id, [icon, name]]] of Object.entries(ingredients).entries()) {
   const button = makeTile(null, icon + " " + name);
+  const shortcut = document.createElement("kbd");
+  shortcut.textContent = ingredientKeys[i];
+  shortcut.setAttribute("aria-hidden", "true");
+  button.append(shortcut);
   button.addEventListener("click", () => {
     get("kitchen-feedback").textContent = "";
     if (added.has(id)) {
@@ -202,6 +212,11 @@ function currentOrder() {
 function renderOrder() {
   const order = currentOrder();
   const customer = dogs[order.dog];
+  if (rush) {
+    renderRushOrder(order, customer);
+    return;
+  }
+  get("replay").textContent = "Open for a new day →";
   const judgeNumber = day.customerIndex - customerSlots + 1;
   const isJudge = judgeNumber > 0;
   const approved = isJudge ? judgeNumber - Number(day.phase === "ordering") : 0;
@@ -240,7 +255,7 @@ function renderOrder() {
 }
 
 function renderKitchen() {
-  const closed = day.phase === "won";
+  const closed = day.phase === "won" || Boolean(rush?.finished);
   recipePicker.disabled = closed;
   recipePicker.value = recipeId;
   for (const [id, button] of Object.entries(ingredientButtons)) {
@@ -250,11 +265,13 @@ function renderKitchen() {
   get("recipe-note").textContent = recipeId
     ? recipes[recipeId].ingredients.map((id) => ingredients[id][1]).join(" + ") : "";
   get("ingredient-count").textContent = `${added.size} / 2 added`;
-  get("cook").disabled = closed || !recipeId || added.size !== 2;
+  const ready = !closed && Boolean(recipeId) && added.size === 2;
+  get("cook").disabled = !ready;
+  get("quick-serve").disabled = !ready || day.phase !== "ordering";
 }
 
 function renderCabinet() {
-  const canServe = day.phase === "ordering";
+  const canServe = day.phase === "ordering" && !rush?.finished;
   for (const [id, { button, quantity }] of Object.entries(stockButtons)) {
     const count = day.stock[id];
     quantity.textContent = `${count} ready`;
@@ -273,35 +290,56 @@ function render() {
   renderOrder();
   renderKitchen();
   renderCabinet();
+  renderMode();
 }
 
-get("cook").addEventListener("click", () => {
-  if (day.phase === "won" || !recipeId || added.size !== 2) return;
+function cookRecipe() {
+  if (!recipeId || added.size !== 2 || day.phase === "won" || !canPlayRush()) return false;
   const recipe = recipes[recipeId];
   if (!recipe.ingredients.every((id) => added.has(id))) {
     get("kitchen-feedback").textContent = `Try ${recipe.ingredients.map((id) => ingredients[id][1]).join(" and ")} for this recipe.`;
-    return;
+    resetStreak();
+    return false;
   }
+  added.clear();
+  get("kitchen-feedback").textContent = "";
+  return true;
+}
+
+get("cook").addEventListener("click", () => {
+  if (!cookRecipe()) return;
   day.stock[recipeId] = (day.stock[recipeId] || 0) + 1;
   selectedTreat = day.phase === "ordering" ? recipeId : null;
-  added.clear();
   save();
   renderKitchen();
   renderCabinet();
-  get("kitchen-feedback").textContent = `${recipe.name} added to the display cabinet.`;
+  get("kitchen-feedback").textContent = `${recipes[recipeId].name} added to the display cabinet.`;
   if (selectedTreat) get("serve").focus();
 });
 
+get("quick-serve").addEventListener("click", () => {
+  if (day.phase !== "ordering" || !cookRecipe()) return;
+  serveRecipe(recipeId);
+  if (day.phase === "ordering" && !rush?.finished) renderKitchen();
+});
+
 get("serve").addEventListener("click", () => {
-  if (day.phase !== "ordering" || !selectedTreat || !day.stock[selectedTreat]) return;
+  if (day.phase !== "ordering" || !selectedTreat || !day.stock[selectedTreat] || !canPlayRush()) return;
+  day.stock[selectedTreat] -= 1;
+  serveRecipe(selectedTreat);
+});
+
+function serveRecipe(servedRecipe) {
   const { recipe } = currentOrder();
   const isJudge = day.customerIndex >= customerSlots;
-  day.stock[selectedTreat] -= 1;
-  if (selectedTreat !== recipe) {
+  if (servedRecipe !== recipe) {
+    resetStreak();
     get("serve-feedback").textContent = `They'd still like the ${recipes[recipe].name}. Try again!`;
     selectedTreat = Object.keys(day.stock).find((id) => day.stock[id]) ?? null;
     renderCabinet();
-    if (!selectedTreat) recipePicker.focus();
+    if (!selectedTreat) (rush ? customerName : recipePicker).focus({ preventScroll: Boolean(rush) });
+  } else if (rush) {
+    scoreRushOrder();
   } else {
     selectedTreat = null;
     if (day.customerIndex === day.queue.length - 1) {
@@ -319,20 +357,21 @@ get("serve").addEventListener("click", () => {
     get(nextAction).focus();
   }
   save();
-});
+}
 
 function nextOrder() {
   get("kitchen-feedback").textContent = "";
   get("serve-feedback").textContent = "";
   save();
   render();
-  customerName.focus();
+  if (!rush) customerName.focus();
 }
 
 function openOrder(index) {
   day.customerIndex = index;
   day.phase = "ordering";
-  recipeId = "";
+  recipeId = currentOrder().recipe;
+  selectedTreat = day.stock[recipeId] ? recipeId : null;
   added.clear();
   nextOrder();
 }
@@ -344,10 +383,156 @@ get("start-judging").addEventListener("click", () => {
   if (!get("start-judging").hidden) openOrder(customerSlots);
 });
 get("replay").addEventListener("click", () => {
+  if (rush?.finished) {
+    startRush();
+    return;
+  }
   if (day.phase !== "won") return;
   const previousDogs = day.queue.slice(0, customerSlots).map(({ dog }) => dog);
   day = emptyDay(1 - day.menu, previousDogs);
   openOrder(0);
+});
+
+function renderMode() {
+  get("mode-title").textContent = rush ? "Rush Mode" : "Café Day";
+  get("mode-detail").textContent = rush
+    ? "Fast orders earn bonus points. Every third correct order in a row adds 3 seconds."
+    : "Serve customers and earn the Gold Paw Award.";
+  get("start-rush").hidden = Boolean(rush);
+  get("exit-rush").hidden = !rush;
+  get("rush-stats").hidden = !rush;
+  get("rush-shortcuts").hidden = !rush || rush.finished;
+  get("rush-next").hidden = !rush || rush.finished || day.customerIndex === day.queue.length - 1;
+  document.body.classList.toggle("rush-playing", Boolean(rush && !rush.finished));
+  get("open-design").disabled = Boolean(rush);
+  if (rush) updateRushStats();
+}
+
+function renderRushOrder(order, customer) {
+  get("order-stage").textContent = rush.finished ? "RUSH COMPLETE" : `ORDER ${day.customerIndex + 1} OF ${day.queue.length}`;
+  customerName.textContent = rush.finished ? rush.result : customer.name;
+  get("customer-image").src = `dog_${order.dog}.png`;
+  if (rush.finished) {
+    get("order-text").textContent = `You served ${rush.served} dogs and scored ${rush.score} points. Best streak: ${rush.longest}.`;
+  } else {
+    const treat = document.createElement("strong");
+    treat.textContent = recipes[order.recipe].name;
+    const express = (day.customerIndex + 1) % 4 === 0;
+    get("order-text").replaceChildren(express ? "⚡ Express order! One " : "One ", treat, ", please!");
+    const next = day.queue[day.customerIndex + 1];
+    get("rush-next").textContent = next ? `Up next: ${recipes[next.recipe].name}` : "";
+  }
+  get("progress").textContent = `${rush.served} served · ${day.queue.length} orders on the menu`;
+  get("next-customer").hidden = true;
+  get("start-judging").hidden = true;
+  get("replay").hidden = !rush.finished;
+  get("replay").textContent = "Play Rush again →";
+}
+
+function updateRushStats() {
+  const seconds = Math.max(0, (rush.deadline - performance.now()) / 1000);
+  get("rush-time").textContent = `${rush.finished ? 0 : Math.ceil(seconds)}s`;
+  get("rush-clock").value = rush.finished ? 0 : seconds;
+  get("rush-stats").classList.toggle("running-low", !rush.finished && seconds <= 10);
+  get("rush-score").textContent = rush.score;
+  get("rush-streak").textContent = rush.streak;
+  get("rush-best").textContent = bestScore;
+}
+
+function startRush() {
+  if (!rush) storyDay = day;
+  const orders = shuffled(Object.keys(recipes));
+  const lineup = [...shuffled(regulars), ...shuffled(regulars)];
+  day = {
+    ...emptyDay(),
+    queue: orders.map((recipe, i) => ({ dog: lineup[i], recipe })),
+  };
+  const now = performance.now();
+  rush = {
+    deadline: now + rushSeconds * 1000, orderStarted: now,
+    score: 0, streak: 0, longest: 0, served: 0, finished: false,
+    timer: setInterval(() => {
+      if (canPlayRush()) updateRushStats();
+    }, 100),
+  };
+  get("stars").hidden = true;
+  openOrder(0);
+  customerName.focus({ preventScroll: true });
+}
+
+function finishRush(result) {
+  clearInterval(rush.timer);
+  rush.finished = true;
+  rush.result = result;
+  bestScore = Math.max(bestScore, rush.score);
+  save();
+  render();
+  get("replay").focus();
+}
+
+function canPlayRush() {
+  if (!rush) return true;
+  if (rush.finished) return false;
+  if (performance.now() < rush.deadline) return true;
+  finishRush("Time’s up!");
+  return false;
+}
+
+function resetStreak() {
+  if (!rush) return;
+  rush.streak = 0;
+  updateRushStats();
+}
+
+function scoreRushOrder() {
+  const now = performance.now();
+  rush.served += 1;
+  rush.streak += 1;
+  rush.longest = Math.max(rush.longest, rush.streak);
+  const fast = now - rush.orderStarted < 5000;
+  const extraTime = rush.streak % 3 === 0;
+  const express = rush.served % 4 === 0;
+  const points = 10 + (fast ? (express ? 15 : 5) : 0) + Math.min(rush.streak - 1, 4) * 2;
+  rush.score += points;
+  if (extraTime) rush.deadline = Math.min(now + rushSeconds * 1000, rush.deadline + 3000);
+  if (rush.served === day.queue.length) {
+    finishRush("You served the whole queue!");
+    return;
+  }
+
+  rush.orderStarted = now;
+  openOrder(day.customerIndex + 1);
+  get("kitchen-feedback").textContent = `+${points} points${fast ? (express ? " · Express bonus!" : " · Speed bonus!") : ""}${extraTime ? " · +3 seconds!" : ""}`;
+  get("customer-image").animate(
+    [{ opacity: 0.65 }, { opacity: 1 }],
+    { duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220 },
+  );
+}
+
+get("start-rush").addEventListener("click", startRush);
+get("exit-rush").addEventListener("click", () => {
+  clearInterval(rush.timer);
+  bestScore = Math.max(bestScore, rush.score);
+  day = storyDay;
+  rush = null;
+  get("stars").hidden = false;
+  recipeId = currentOrder().recipe;
+  selectedTreat = day.stock[recipeId] ? recipeId : null;
+  added.clear();
+  nextOrder();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (!rush || rush.finished || event.repeat || event.ctrlKey || event.metaKey || event.altKey
+      || event.target.matches?.("input, select, textarea, [contenteditable]")) return;
+  const index = event.key.length === 1 ? ingredientKeys.indexOf(event.key) : -1;
+  if (index >= 0) {
+    event.preventDefault();
+    Object.values(ingredientButtons)[index].click();
+  } else if (event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    get("quick-serve").click();
+  }
 });
 
 get("open-design").addEventListener("click", () => {

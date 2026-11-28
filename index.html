@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f3e8">
   <title>The Woof Cafe</title>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="game.js?v=2" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="game.js?v=3" defer></script>
 </head>
 <body data-theme="rose">
   <header class="topbar">
@@ -17,6 +17,23 @@
   </header>
 
   <main>
+    <section class="mode-bar" aria-labelledby="mode-title">
+      <div>
+        <h2 id="mode-title">Café Day</h2>
+        <p id="mode-detail">Serve customers and earn the Gold Paw Award.</p>
+      </div>
+      <div class="mode-actions">
+        <button class="primary" type="button" id="start-rush">⚡ Start Rush</button>
+        <button class="outline" type="button" id="exit-rush" hidden>Back to Café Day</button>
+      </div>
+    </section>
+    <section class="rush-stats" id="rush-stats" aria-label="Rush stats" hidden>
+      <div><span>Time left</span><strong id="rush-time" role="timer">60s</strong></div>
+      <div><span>Score</span><strong id="rush-score">0</strong></div>
+      <div><span>Streak</span><strong id="rush-streak">0</strong></div>
+      <div><span>Best score</span><strong id="rush-best">0</strong></div>
+      <progress id="rush-clock" max="60" value="60" aria-label="Time remaining"></progress>
+    </section>
     <section class="shop" aria-label="Café counter">
       <div class="shop-scene">
         <div class="shop-window" aria-hidden="true"><div class="sun"></div><div class="hill"></div></div>
@@ -34,7 +51,8 @@
           </div>
           <div class="stars" id="stars" role="img" aria-label="0 of 3 stars">☆☆☆</div>
         </div>
-        <p class="order-text" id="order-text"></p>
+        <p class="order-text" id="order-text" aria-live="polite"></p>
+        <p id="rush-next" class="feedback" hidden></p>
         <div class="order-footer">
           <p id="progress"></p>
           <div class="order-actions">
@@ -52,16 +70,20 @@
           <span class="station-icon" aria-hidden="true">🥣</span>
           <h2 id="kitchen-title">Kitchen</h2>
         </div>
-        <p class="instruction">Pick a recipe and add its two ingredients.</p>
+        <p class="instruction">Add the two ingredients, then serve straight from the kitchen or stock the cabinet.</p>
         <label for="recipes">Recipe</label>
         <select id="recipes"><option value="">Choose a dish</option></select>
         <p class="recipe-note" id="recipe-note"></p>
         <div id="ingredients" class="ingredients" role="group" aria-label="Ingredients"></div>
         <div class="kitchen-footer">
           <span id="ingredient-count">0 / 2 added</span>
-          <button class="primary" type="button" id="cook">Make & stock <span aria-hidden="true">→</span></button>
+          <div class="kitchen-actions">
+            <button class="outline" type="button" id="cook">Make & stock</button>
+            <button class="primary" type="button" id="quick-serve">Make & serve <span aria-hidden="true">→</span></button>
+          </div>
         </div>
         <p class="feedback" id="kitchen-feedback" role="status"></p>
+        <p id="rush-shortcuts" class="shortcut-help" hidden>Keyboard: 1–0, − and = pick ingredients. S makes and serves.</p>
       </section>
 
       <section class="station cabinet-station" aria-labelledby="cabinet-title">
