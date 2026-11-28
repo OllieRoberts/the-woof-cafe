@@ -96,7 +96,6 @@
     { x: 7.7, z: 4.0, w: 0.92, d: 2.55, top: 0.54 },
   ];
   const obstacles = [...stations, ...tables, ...worktops, ...partitions, ...booths];
-  const outdoorObstacles = [...fenceLine, ...gardenFurniture];
   const tabletopFixtures = [
     { x: prep.x, z: prep.z - 1.2, w: 0.92, d: 0.65, top: 1.085, placeable: false },
     { x: prep.x, z: prep.z + 0.73, w: 0.88, d: 0.65, top: 1.09, placeable: true },
@@ -128,6 +127,7 @@
     { x: 3.05, z: 23.9, w: 2.3, d: 1.25 },
     { x: 8.05, z: 22.75, w: 0.65, d: 1.92 },
   ];
+  const outdoorObstacles = [...fenceLine, ...gardenFurniture];
   const fetch = { title: "Dog play pen", action: "Toss ball", x: 5.1, z: 19.6 };
   const fetchRound = { elapsed: 0, active: false, direction: -1 };
 
