@@ -214,3 +214,6 @@ body[data-rug="none"] .service-rug { display: none; }
   .shop-button-label { display: none; }
 }
 .decor-palette small { display: block; font-size: 10px; color: var(--muted); }
+@media (hover: none), (pointer: coarse) {
+  .decor-palette button { touch-action: pan-y; }
+}

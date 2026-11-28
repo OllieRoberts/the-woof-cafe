@@ -134,8 +134,12 @@
     width: 2.28, height: 2.53, open: false, angle: 0, side: true };
   const vanity = { x: 14.58, z: 4.09, w: 1.55, d: 0.95 };
   const toilet = { x: 14.47, z: 7.08, w: 1.32, d: 1.04 };
-  const bathroomFixtures = [vanity, toilet];
+  const bathroomFixtures = [{ ...vanity, top: 1.38 }, { ...toilet, top: 1.02 }];
+  const bathMat = { x: 12.63, z: 5.2, w: 1.38, d: 1.11, top: 0.027 };
   const portals = [door, gate, bathroomDoor];
+  const gateFootprint = { x: gate.x, z: gate.z, w: gate.width, d: 0.85 };
+  const bathDoorFootprint = { x: bathroomDoor.x + 0.45, z: bathroomDoor.z, w: 1.1, d: bathroomDoor.width };
+  const cafeDoorFootprint = { x: door.x, z: door.z, w: door.width, d: 0.85 };
   const fenceLine = [
     { x: pen.x, z: pen.z + pen.d / 2, w: pen.w, d: 0.13 },
     { x: pen.x - pen.w / 2, z: pen.z, w: 0.13, d: pen.d },
@@ -153,6 +157,13 @@
     { x: 8.05, z: 22.75, w: 0.65, d: 1.92 },
   ];
   const outdoorObstacles = [...fenceLine, ...gardenFurniture];
+  const gardenPath = [
+    ...Array.from({ length: 10 }, (_, i) => ({ x: 4.75 * i / 9, z: 9.46 + 0.64 * i, w: 2.18, d: 0.58 })),
+    ...Array.from({ length: 9 }, (_, i) => ({ x: -0.8 - i * 0.68, z: 12.28 + 0.14 * i, w: 0.62, d: 1.49 })),
+  ];
+  const penMat = { x: pen.x, z: pen.z, w: 3.2, d: 3.8, top: 0.04 };
+  const gardenPlacementObstacles = outdoorObstacles.map((obstacle) =>
+    ({ ...obstacle, top: fenceLine.includes(obstacle) ? 1.2 : 1.0 }));
   const fetch = { title: "Dog play pen", action: "Toss ball", x: 5.1, z: 19.6 };
   const fetchRound = { elapsed: 0, active: false, direction: -1 };
 
@@ -160,7 +171,17 @@
     return Math.abs(x - item.x) < item.w / 2 + margin && Math.abs(z - item.z) < item.d / 2 + margin;
   }
 
+  function decorZone(x, z) {
+    return z > halfDepth ? "garden" : x > halfWidth ? "bathroom" : "cafe";
+  }
+
   function floorHeight(x, z) {
+    if (z > halfDepth) {
+      if (inside(x, z, penMat)) return penMat.top;
+      if (gardenPath.some((tile) => inside(x, z, tile))) return 0.017;
+      return inside(x, z, pen, -0.06) ? 0.008 : -0.01;
+    }
+    if (x > halfWidth) return inside(x, z, bathMat) ? bathMat.top : 0;
     return decor.rug !== "none" && rugs.some((rug) => inside(x, z, rug)) ? 0.029 : 0;
   }
 
@@ -448,7 +469,7 @@
     document.body.dataset.benches = decor.benches;
     document.body.dataset.rug = decor.rug;
     get("service-accent").textContent = { plants: "🪴", lights: "💡", art: "🐾" }[decor.decorations];
-    const miniature = decor.items.map(({ kind, x, y, z }) => {
+    const miniature = decor.items.filter(({ x, z }) => decorZone(x, z) === "cafe").map(({ kind, x, y, z }) => {
       const piece = document.createElement("span");
       piece.textContent = props[kind].icon;
       piece.style.left = `${50 + x * 4.6}%`;
@@ -509,6 +530,7 @@
     room.toggleAttribute("data-placing", Boolean(kind));
     for (const button of propButtons) button.setAttribute("aria-pressed", button.dataset.prop === kind && index < 0);
     get("room-place").disabled = !kind;
+    get("room-place-nearby").disabled = !kind;
     decorStatus.textContent = kind
       ? index >= 0 ? `${props[kind].name} picked up. Place it somewhere new, or remove it.`
         : `Place a ${props[kind].name.toLowerCase()} on a clear spot.`
@@ -569,31 +591,62 @@
       if (floorHeight(onRug.x, onRug.z)) target = onRug;
     }
     let support = null;
-    for (const obstacle of placementSurfaces) {
+    const zone = decorZone(player.x, player.z);
+    const surfaces = zone === "cafe" ? placementSurfaces
+      : zone === "bathroom" ? bathroomFixtures : gardenPlacementObstacles;
+    for (const obstacle of surfaces) {
       const tabletop = at(obstacle.top);
       if (tabletop.distance < 0 || tabletop.distance >= target.distance || !inside(tabletop.x, tabletop.z, obstacle)) continue;
       target = tabletop;
       support = obstacle;
     }
     if (support && (!bench || !support.placeable || !inside(target.x, target.z, support, -margin))) return null;
-    if (Math.abs(target.x) > halfWidth - margin || Math.abs(target.z) > halfDepth - margin
-        || Math.hypot(target.x - player.x, target.z - player.z) < Math.max(0.46, margin)
-        || (!support && obstacles.some((item) => inside(target.x, target.z, item, margin)))
-        || obstacles.some((item) => item !== support
-          && rayBox(ray, item.x, item.z, item.w, item.d, 0, item.top) < target.distance - 0.03)
-        || decor.items.some((item, index) => index !== movingIndex && Math.abs(item.y - target.y) < 0.12
-          && Math.hypot(item.x - target.x, item.z - target.z) < (props[item.kind].size + size) * 0.49)) return null;
+    if (!clearForProp(target, margin, support, surfaces, zone)
+        || surfaces.some((item) => item !== support
+          && rayBox(ray, item.x, item.z, item.w, item.d, 0, item.top) < target.distance - 0.03)) return null;
     return { kind, x: target.x, y: target.y, z: target.z };
   }
 
-  function placeProp(kind, x, y) {
+  function clearForProp({ kind, x, y, z }, margin, support, surfaces, zone) {
+    if (decorZone(x, z) !== zone) return false;
+    if (zone === "cafe" && (Math.abs(x) > halfWidth - margin || Math.abs(z) > halfDepth - margin)) return false;
+    if (zone === "bathroom" && (x < halfWidth + margin || x > bathroom.end - margin
+      || z < bathroom.north + margin || z > bathroom.south - margin)) return false;
+    if (zone === "garden" && (Math.abs(x) > garden.halfWidth - margin || z < halfDepth + margin
+      || z > garden.end - margin || inside(x, z, gateFootprint, margin))) return false;
+    if (zone === "bathroom" && inside(x, z, bathDoorFootprint, margin)) return false;
+    if (zone === "cafe" && inside(x, z, cafeDoorFootprint, margin)) return false;
+    return Math.hypot(x - player.x, z - player.z) >= Math.max(0.46, margin)
+      && (support || !surfaces.some((item) => inside(x, z, item, margin)))
+      && !decor.items.some((item, index) => index !== movingIndex && Math.abs(item.y - y) < 0.12
+        && Math.hypot(item.x - x, item.z - z) < (props[item.kind].size + props[kind].size) * 0.49);
+  }
+
+  function nearbyPlacement(kind) {
+    const zone = decorZone(player.x, player.z);
+    const surfaces = zone === "cafe" ? obstacles : zone === "bathroom" ? bathroomFixtures : gardenPlacementObstacles;
+    const area = areaAt(player.x, player.z);
+    const angles = [0, -0.48, 0.48, -0.95, 0.95, -1.55, 1.55, Math.PI];
+    const margin = props[kind].size * 0.47;
+    for (const distance of [1.45, 2, 2.6, 3.2]) {
+      for (const offset of angles) {
+        const angle = player.yaw + offset;
+        const x = player.x + Math.sin(angle) * distance;
+        const z = player.z - Math.cos(angle) * distance;
+        const spot = { kind, x, y: floorHeight(x, z), z };
+        if (areaAt(x, z) === area && clearForProp(spot, margin, null, surfaces, zone)) return spot;
+      }
+    }
+    return null;
+  }
+
+  function commitPlacement(kind, spot) {
     if (!renderer || (movingIndex < 0 && decor.items.length >= itemLimit)) {
-      decorStatus.textContent = renderer ? "The room is full. Remove an item to make space." : "Open the 3D room to place an item.";
+      decorStatus.textContent = renderer ? "The room is full. Move or remove a decoration to make space." : "Open the 3D room to place an item.";
       return;
     }
-    const spot = findPlacement(kind, x, y);
     if (!spot) {
-      decorStatus.textContent = "Try a clear spot on the floor or a bench.";
+      decorStatus.textContent = "Choose a clear spot on the floor or a bench, or use Place nearby.";
       return;
     }
     if (movingIndex >= 0) decor.items[movingIndex] = spot;
@@ -603,13 +656,21 @@
     decorStatus.textContent = `${props[kind].name} placed.`;
   }
 
+  function placeProp(kind, x, y) {
+    commitPlacement(kind, findPlacement(kind, x, y));
+  }
+
   function pickProp(x, y) {
     const ray = roomRay(x, y);
     if (!ray) return;
-    let nearest = Math.min(Infinity, ...placementSurfaces.map((item) =>
+    const zone = decorZone(player.x, player.z);
+    const surfaces = zone === "cafe" ? placementSurfaces
+      : zone === "bathroom" ? bathroomFixtures : gardenPlacementObstacles;
+    let nearest = Math.min(Infinity, ...surfaces.map((item) =>
       rayBox(ray, item.x, item.z, item.w, item.d, 0, item.top)));
     let index = -1;
     decor.items.forEach((item, i) => {
+      if (decorZone(item.x, item.z) !== zone) return;
       const { size, height } = props[item.kind];
       const bottom = item.y < 0.1 ? floorHeight(item.x, item.z) : item.y;
       const distance = rayBox(ray, item.x, item.z, size, size, bottom, bottom + height);
@@ -637,7 +698,11 @@
   get("room-place").addEventListener("click", () => {
     if (!chosenProp) return;
     const rect = canvas.getBoundingClientRect();
-    placeProp(chosenProp, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    const spot = findPlacement(chosenProp, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    commitPlacement(chosenProp, spot || nearbyPlacement(chosenProp));
+  });
+  get("room-place-nearby").addEventListener("click", () => {
+    if (chosenProp) commitPlacement(chosenProp, nearbyPlacement(chosenProp));
   });
   get("room-undo").addEventListener("click", () => {
     if (decor.items.pop()) {
@@ -705,19 +770,19 @@
   canvas.addEventListener("pointerdown", (event) => {
     if (drag || event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, travel: 0 };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
   });
   canvas.addEventListener("pointermove", (event) => {
     if (drag?.id !== event.pointerId) return;
-    drag.travel += Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
-    if (!editor.hidden && drag.travel < 8) return;
+    if (!editor.hidden && !drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 10) return;
+    drag.moved = true;
     player.yaw += (event.clientX - drag.x) * 0.0055;
     player.pitch = clamp(player.pitch - (event.clientY - drag.y) * 0.005, -0.72, 0.65);
     drag.x = event.clientX;
     drag.y = event.clientY;
   });
   canvas.addEventListener("pointerup", (event) => {
-    if (drag?.id !== event.pointerId || editor.hidden || drag.travel >= 8) return;
+    if (drag?.id !== event.pointerId || editor.hidden || drag.moved) return;
     if (chosenProp) placeProp(chosenProp, event.clientX, event.clientY);
     else pickProp(event.clientX, event.clientY);
   });
@@ -1049,15 +1114,9 @@
           box(-10.57 + col * 1.92, -0.065, 9.95 + row * 1.90, 1.925, 0.055, 1.905, grass[(row * 7 + col * 11 + row * col) % 3]);
         }
       }
-      for (let i = 0; i < 10; i++) {
-        const progress = i / 9;
-        box(4.75 * progress, -0.008, 9.46 + 0.64 * i, 2.18, 0.025, 0.58, path[i % 3]);
-      }
-      for (let i = 0; i < 9; i++) {
-        box(-0.8 - i * 0.68, -0.008, 12.28 + 0.14 * i, 0.62, 0.025, 1.49, path[(i + 1) % 3]);
-      }
+      gardenPath.forEach(({ x, z, w, d }, i) => box(x, -0.008, z, w, 0.025, d, path[i % 3]));
       box(pen.x, -0.013, pen.z, pen.w - 0.12, 0.021, pen.d - 0.12, "#a7c889");
-      box(pen.x, 0.01, pen.z, 3.2, 0.03, 3.8, "#bbd698");
+      box(penMat.x, 0.01, penMat.z, penMat.w, penMat.top - 0.01, penMat.d, "#bbd698");
 
       for (const line of fenceLine) fence(line.x, line.z, line.w, line.d);
       fence(0, garden.end, garden.halfWidth * 2, 0.13, true);
@@ -1222,7 +1281,7 @@
       box(toilet.x + 0.37, 0.97, toilet.z, 0.42, 0.045, 0.76, "#fbf5e9");
       box(toilet.x + 0.35, 1.013, toilet.z, 0.09, 0.025, 0.12, "#8c9c9a");
       box(toilet.x - 0.43, 0.67, south - 0.16, 0.24, 0.11, 0.18, "#f9f5ed");
-      box(12.63, 0, 5.2, 1.38, 0.027, 1.11, "#8ba9a1");
+      box(bathMat.x, 0, bathMat.z, bathMat.w, bathMat.top, bathMat.d, "#8ba9a1");
       box(13.15, 3.40, 5.53, 1.38, 0.15, 0.48, "#fff3cd");
     }
 
