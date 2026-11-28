@@ -108,8 +108,8 @@
   function showRoom() {
     if (rush) return;
     service.hidden = true;
-    get("room-title").textContent = `Inside ${preferences.name}`;
     room.hidden = false;
+    updateRoomName();
     location.dataset.ready = "";
     if (!renderer) {
       try { renderer = createRenderer(canvas); } catch (error) {
@@ -151,7 +151,16 @@
   get("enter-room").addEventListener("click", showRoom);
   get("leave-room").addEventListener("click", () => leaveRoom());
   useButton.addEventListener("click", () => { if (nearby) leaveRoom(nearby); });
+  function updateRoomName() {
+    get("room-title").textContent = `Inside ${preferences.name}`;
+  }
+
   get("open-design").addEventListener("click", stopControls);
+  get("design-form").addEventListener("submit", () => {
+    if (room.hidden) return;
+    updateRoomName();
+    renderer?.build();
+  });
   get("decorate-room").addEventListener("click", () => {
     stopControls();
     for (const field of Object.keys(decor)) form.elements[field].value = decor[field] || preferences.theme;
